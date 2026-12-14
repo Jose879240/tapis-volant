@@ -1,0 +1,174 @@
+/* Salle de jeu côté hôte : salon, vote, lancement des parties, synchronisation */
+class HostRoom {
+  constructor(code, me, sendTo) {
+    this.code = code; this.sendTo = sendTo;
+    this.players = [{ id: 'host', name: me.name, avatar: me.avatar, isAI: false, isHost: true, connected: true }];
+    this.settings = { stack: 1000, sb: 10, blindEvery: 10, turnTime: 30, bjRounds: 15, minBet: 10 };
+    this.phase = 'lobby'; this.votes = {}; this.voteEnds = 0; this.chosen = null; this.game = null;
+    this.lastSeen = {}; this.aiCount = 0;
+    this.watchdog = setInterval(() => this.checkAlive(), 4000);
+  }
+  humans() { return this.players.filter(p => !p.isAI && p.connected); }
+
+  onMessage(pid, m) {
+    if (!m || typeof m !== 'object') return;
+    this.lastSeen[pid] = Date.now();
+    switch (m.t) {
+      case 'ping': this.sendTo(pid, { t: 'pong' }); break;
+      case 'join': this.join(pid, m); break;
+      case 'vote':
+        if (this.phase === 'vote' && (m.g === 'poker' || m.g === 'blackjack') && this.players.some(p => p.id === pid && !p.isAI)) {
+          this.votes[pid] = m.g; this.sync();
+          if (this.humans().every(p => this.votes[p.id])) this.finishVote();
+        }
+        break;
+      case 'act':
+        if (!this.game || !m.d) break;
+        if (m.d.a === 'bet' && this.game.placeBet) this.game.placeBet(pid, m.d.amount);
+        else this.game.act(pid, m.d);
+        break;
+      case 'emote':
+        if (typeof m.e === 'string' && m.e.length <= 4) this.event({ type: 'emote', id: pid, e: m.e });
+        break;
+      case 'host': if (pid === 'host') this.hostCmd(m); break;
+    }
+  }
+
+  join(pid, m) {
+    if (this.players.some(p => p.id === pid)) return this.sync();
+    const token = String(m.token || '').slice(0, 40);
+    // reconnexion : même jeton => la personne reprend son siège (tenu par une IA en attendant)
+    const back = token && this.players.find(p => p.token === token && (p.wasHuman || !p.connected));
+    if (back) {
+      const oldId = back.id;
+      Object.assign(back, { id: pid, isAI: false, connected: true, wasHuman: false, level: undefined });
+      if (this.votes[oldId]) { this.votes[pid] = this.votes[oldId]; delete this.votes[oldId]; }
+      if (this.game && this.game.restoreHuman) this.game.restoreHuman(oldId, pid, back.name);
+      this.lastSeen[pid] = Date.now();
+      this.sendTo(pid, { t: 'welcome', id: pid });
+      this.event({ type: 'toast', text: `🔄 ${back.name} est de retour !` });
+      return this.sync();
+    }
+    if (this.phase !== 'lobby') return this.sendTo(pid, { t: 'error', text: 'Partie déjà en cours : attendez la prochaine !' });
+    if (this.players.length >= 8) return this.sendTo(pid, { t: 'error', text: 'Table pleine (8 joueurs max).' });
+    const name = String(m.name || 'Anonyme').replace(/[<>&"]/g, '').slice(0, 16) || 'Anonyme';
+    const avatar = Avatars.LIST.some(a => a.k === m.avatar) ? m.avatar : Avatars.LIST[0].k;
+    this.players.push({ id: pid, name, avatar, isAI: false, connected: true, token });
+    this.sendTo(pid, { t: 'welcome', id: pid });
+    this.event({ type: 'toast', text: `👋 ${name} rejoint la table` });
+    this.sync();
+  }
+  leave(pid) {
+    const p = this.players.find(x => x.id === pid);
+    if (!p || p.isAI || pid === 'host') return;
+    if (this.phase === 'playing' && this.game && this.game.phase !== 'over') {
+      p.connected = false; p.isAI = true; p.level = 2; p.wasHuman = true;
+      this.game.replaceWithAI(pid);
+      this.event({ type: 'toast', text: `🔌 ${p.name} est parti, une IA prend sa place` });
+    } else {
+      this.players = this.players.filter(x => x !== p);
+      delete this.votes[pid];
+      this.event({ type: 'toast', text: `🚪 ${p.name} a quitté la table` });
+      if (this.phase === 'vote' && this.humans().every(h => this.votes[h.id])) this.finishVote();
+    }
+    this.sync();
+  }
+  checkAlive() {
+    const now = Date.now();
+    for (const p of this.players) if (!p.isAI && p.id !== 'host' && now - (this.lastSeen[p.id] || now) > 15000) this.leave(p.id);
+  }
+
+  hostCmd(m) {
+    switch (m.cmd) {
+      case 'addAI': {
+        if (this.phase !== 'lobby' || this.players.length >= 8) return;
+        const used = new Set(this.players.map(p => p.name));
+        const name = AI.BOT_NAMES.find(n => !used.has(n)) || `Bot ${++this.aiCount}`;
+        const usedAv = new Set(this.players.map(p => p.avatar));
+        const free = Avatars.LIST.filter(a => !usedAv.has(a.k));
+        const av = (free.length ? free : Avatars.LIST)[Math.floor(Math.random() * (free.length || Avatars.LIST.length))].k;
+        this.players.push({ id: 'ai' + Date.now() + Math.floor(Math.random() * 1000), name, avatar: av, isAI: true, level: Math.min(4, Math.max(1, m.level | 0 || 2)), connected: true });
+        break;
+      }
+      case 'setLevel': {
+        const p = this.players.find(x => x.id === m.id && x.isAI);
+        if (p) p.level = Math.min(4, Math.max(1, m.level | 0));
+        break;
+      }
+      case 'remove': {
+        if (this.phase !== 'lobby' || m.id === 'host') return;
+        const p = this.players.find(x => x.id === m.id);
+        if (!p) return;
+        this.players = this.players.filter(x => x !== p);
+        if (!p.isAI) this.sendTo(p.id, { t: 'kicked' });
+        break;
+      }
+      case 'settings': {
+        const s = m.settings || {}, cur = this.settings;
+        const pick = (k, allowed) => { const v = Number(s[k]); if (allowed.includes(v)) cur[k] = v; };
+        pick('stack', [500, 1000, 2000, 5000, 10000]);
+        pick('sb', [5, 10, 25, 50, 100]);
+        pick('blindEvery', [0, 5, 10, 15, 20]);
+        pick('turnTime', [15, 30, 45, 60]);
+        pick('bjRounds', [5, 10, 15, 20, 30]);
+        pick('minBet', [5, 10, 25, 50, 100]);
+        break;
+      }
+      case 'startVote':
+        if (this.phase !== 'lobby' || this.players.length < 3) return;
+        this.phase = 'vote'; this.votes = {}; this.voteEnds = Date.now() + 25000;
+        clearTimeout(this.voteTimer);
+        this.voteTimer = setTimeout(() => this.finishVote(), 25000);
+        break;
+      case 'endVote': if (this.phase === 'vote') this.finishVote(); return;
+      case 'endGame': if (this.game && this.game.phase !== 'over') this.game.forceEnd(); return;
+      case 'lobby':
+        if (this.game) this.game.destroy();
+        this.game = null; this.phase = 'lobby'; this.chosen = null;
+        this.players = this.players.filter(p => !p.wasHuman);
+        break;
+      default: return;
+    }
+    this.sync();
+  }
+
+  finishVote() {
+    if (this.phase !== 'vote') return;
+    clearTimeout(this.voteTimer);
+    const c = { poker: 0, blackjack: 0 };
+    for (const v of Object.values(this.votes)) c[v]++;
+    const tie = c.poker === c.blackjack;
+    this.chosen = tie ? (Math.random() < 0.5 ? 'poker' : 'blackjack') : c.poker > c.blackjack ? 'poker' : 'blackjack';
+    this.phase = 'voteResult';
+    this.event({ type: 'vote', result: this.chosen, counts: c, tie });
+    this.sync();
+    setTimeout(() => this.startGame(), 3800);
+  }
+  startGame() {
+    if (this.phase !== 'voteResult') return;
+    this.phase = 'playing';
+    const hooks = { change: () => this.sync(), event: ev => this.event(ev) };
+    const players = this.players.map(p => ({ ...p }));
+    this.game = this.chosen === 'poker' ? new PokerGame(players, this.settings, hooks) : new BlackjackGame(players, this.settings, hooks);
+    this.sync();
+  }
+
+  view() {
+    return {
+      code: this.code, phase: this.phase, settings: this.settings, chosen: this.chosen,
+      players: this.players.map(p => ({ id: p.id, name: p.name, avatar: p.avatar, isAI: p.isAI, level: p.level, isHost: !!p.isHost, connected: p.connected })),
+      voted: Object.keys(this.votes), voteLeft: this.phase === 'vote' ? Math.max(0, this.voteEnds - Date.now()) : 0,
+      counts: Object.values(this.votes).reduce((a, v) => (a[v]++, a), { poker: 0, blackjack: 0 }),
+    };
+  }
+  sync() {
+    if (this.pending) return;
+    this.pending = true;
+    queueMicrotask(() => {
+      this.pending = false;
+      const room = this.view();
+      for (const p of this.humans()) this.sendTo(p.id, { t: 'sync', room, game: this.game ? this.game.view(p.id) : null });
+    });
+  }
+  event(ev) { for (const p of this.humans()) this.sendTo(p.id, { t: 'event', ev }); }
+}
