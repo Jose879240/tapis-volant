@@ -391,3 +391,34 @@ select option { background: #2a1650; }
 .go-hud { position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; color: #fff; font: 900 .9rem ui-monospace, Menlo, monospace; }
 .go-coin { position: absolute; left: 50%; top: 38%; transform: translateX(-50%); color: #ffcc33; font: 900 1.4rem ui-monospace, Menlo, monospace; opacity: 0; animation: coin 1s 2.3s steps(1) infinite; }
 @keyframes coin { 0% { opacity: 1; } 50% { opacity: 0; } }
+
+/* Abattage : cartes de la main gagnante */
+.card.hl { box-shadow: 0 0 0 3px var(--gold), 0 0 16px var(--gold); transform: translateY(-6px); transition: transform .3s; z-index: 2; }
+.card.dim { opacity: .45; filter: grayscale(.6); transition: opacity .3s; }
+.badge { white-space: normal; text-align: center; max-width: 190%; }
+
+/* Musique d'ambiance */
+.music-fab { position: fixed; left: 14px; bottom: 14px; z-index: 45; width: 46px; height: 46px; border-radius: 50%; border: 0; cursor: pointer;
+  font-size: 1.3rem; background: #ffffff22; color: #fff; box-shadow: 0 4px 0 #0006; transition: transform .15s; }
+.music-fab:hover { transform: scale(1.1) rotate(-8deg); }
+#game.active ~ .music-fab { display: none; }
+.musicbtn.off { opacity: .45; text-decoration: line-through; filter: grayscale(1); }
+
+/* Annonces du commentateur */
+.voicebtn.off { opacity: .45; text-decoration: line-through; filter: grayscale(1); }
+.announce { position: absolute; left: 50%; top: 3%; z-index: 20; display: flex; align-items: center; gap: 10px; padding: 8px 18px 8px 12px; border-radius: 18px;
+  background: linear-gradient(#2b1650, #160a30); border: 3px solid var(--gold); box-shadow: 0 10px 30px #000a; pointer-events: none; white-space: nowrap;
+  opacity: 0; transform: translate(-50%, -30px) scale(.6); transition: opacity .25s, transform .35s cubic-bezier(.3, 1.6, .5, 1); }
+.announce.show { opacity: 1; transform: translate(-50%, 0) scale(1); }
+.announce .ico { font-size: 2rem; }
+.announce b { display: block; font-family: var(--title); font-size: 1.5rem; letter-spacing: 1px; color: var(--gold); text-shadow: 2px 2px 0 #000; line-height: 1; }
+.announce small { font-weight: 800; font-size: .85rem; }
+.announce.k-allin { border-color: var(--red); background: linear-gradient(#7a0f1f, #2a0610); }
+.announce.k-allin.show { animation: shake .35s .2s 2; }
+.announce.k-allin b { color: #fff; text-shadow: 3px 3px 0 var(--red); font-size: 1.9rem; }
+.announce.k-fold { border-color: #ffffff55; background: #000c; }
+.announce.k-fold b { color: #c9bfe6; font-size: 1.15rem; }
+.emote-pop.shout { font: 1rem var(--title); letter-spacing: 1px; white-space: nowrap; background: #fff; color: #222; padding: 4px 10px; border-radius: 14px; box-shadow: 0 4px 10px #0008; }
+.emote-pop.shout.k-allin { background: var(--red); color: #fff; font-size: 1.25rem; }
+.emote-pop.shout.k-raise, .emote-pop.shout.k-bet { background: var(--gold); color: #3b1d00; }
+.emote-pop.shout.k-fold { background: #444; color: #ddd; font-size: .85rem; }

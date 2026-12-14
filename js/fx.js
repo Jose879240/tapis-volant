@@ -7,7 +7,129 @@ const FX = (() => {
     if (ctx.state === 'suspended') ctx.resume();
     return ctx;
   };
-  document.addEventListener('pointerdown', ensure, { once: true });
+  document.addEventListener('pointerdown', e => { ensure(); if (!e.target.closest('.musicbtn')) musicStart(); }, { once: true });
+
+  /* --- Musique d'ambiance : jazz lounge généré en direct (aucun fichier, aucun droit d'auteur) --- */
+  let musicOn = localStorage.getItem('tv-music') !== '0';
+  let mBus = null, mTimer = null, mNext = 0, mBeat = 0, mNoiseBuf = null, mDuck = null;
+  const MUSIC_VOL = 0.55, BPM = 92, BEAT = 60 / BPM, SWING = 0.66;
+  const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+  // grille de 8 mesures : Dm9 – G13 – Cmaj9 – A7 – Fmaj7 – Em7 – Dm9 – G7
+  const PROG = [[38, [53, 57, 60, 64]], [43, [53, 59, 64]], [36, [52, 55, 59, 62]], [45, [55, 61, 65]],
+    [41, [52, 57, 60, 64]], [40, [50, 55, 59, 62]], [38, [53, 57, 60, 64]], [43, [53, 59, 62, 65]]];
+  function mNote(f, t, dur, { type = 'sine', vol = 0.1, attack = 0.01, bell = 0, cutoff = 0 } = {}) {
+    const c = ctx, o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    let n = o;
+    if (cutoff) { const fl = c.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = cutoff; o.connect(fl); n = fl; }
+    n.connect(g); g.connect(mBus); o.start(t); o.stop(t + dur + 0.05);
+    if (bell) { // harmonique douce façon piano électrique
+      const o2 = c.createOscillator(), g2 = c.createGain();
+      o2.frequency.value = f * 2.002;
+      g2.gain.setValueAtTime(0.0001, t); g2.gain.exponentialRampToValueAtTime(vol * bell, t + attack); g2.gain.exponentialRampToValueAtTime(0.0001, t + dur * 0.35);
+      o2.connect(g2); g2.connect(mBus); o2.start(t); o2.stop(t + dur);
+    }
+  }
+  function mNoise(t, dur, vol, freq) {
+    const c = ctx;
+    if (!mNoiseBuf) {
+      mNoiseBuf = c.createBuffer(1, c.sampleRate, c.sampleRate);
+      const d = mNoiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = mNoiseBuf; f.type = 'highpass'; f.frequency.value = freq;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f); f.connect(g); g.connect(mBus); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.02);
+  }
+  function scheduleBeat(beat, t) {
+    const bar = Math.floor(beat / 4) % PROG.length, b = beat % 4, r = Math.random;
+    const [root, voic] = PROG[bar], next = PROG[(bar + 1) % PROG.length][0];
+    const off = t + BEAT * SWING;                                    // contretemps swingué
+    // piano : accord posé sur le 1, relances syncopées au hasard
+    if (b === 0) voic.forEach((m, i) => mNote(mtof(m), t + i * 0.015, BEAT * 3.4, { vol: 0.04, bell: 0.35 }));
+    if (b === 1 && r() < 0.45) voic.forEach(m => mNote(mtof(m), off, BEAT * 1.1, { vol: 0.028, bell: 0.3 }));
+    if (b === 3 && r() < 0.3) voic.forEach(m => mNote(mtof(m), off, BEAT * 0.8, { vol: 0.025, bell: 0.3 }));
+    // contrebasse : ligne qui marche vers l'accord suivant
+    const walk = [root, root + (r() < 0.5 ? 3 : 4), root + 7, next + (r() < 0.5 ? -1 : 1)];
+    mNote(mtof(walk[b]), t, BEAT * 0.95, { type: 'triangle', vol: 0.13, attack: 0.006, cutoff: 650 });
+    // batterie aux balais : ride swing, charleston sur 2 et 4, grosse caisse feutrée
+    mNoise(t, 0.14, 0.022, 7000);
+    if (r() < 0.75) mNoise(off, 0.09, 0.015, 7500);
+    if (b === 1 || b === 3) mNoise(t, 0.06, 0.035, 9500);
+    if (b === 0 || (b === 2 && r() < 0.5)) mNote(58, t, 0.22, { vol: 0.12, attack: 0.004 });
+    // vibraphone : petites notes éparses tirées de l'accord
+    if (r() < 0.32) {
+      const m = voic[Math.floor(r() * voic.length)] + 12;
+      mNote(mtof(m), r() < 0.5 ? t : off, BEAT * 1.6, { vol: 0.03, bell: 0.15, attack: 0.004 });
+    }
+  }
+  function musicStart() {
+    const c = ensure();
+    if (!c || !musicOn || mTimer || document.hidden) return;
+    if (!mBus) {
+      mBus = c.createGain(); mBus.gain.value = 0.0001;
+      const comp = c.createDynamicsCompressor(); mBus.connect(comp); comp.connect(c.destination);
+    }
+    mBus.gain.cancelScheduledValues(c.currentTime);
+    mBus.gain.setTargetAtTime(MUSIC_VOL, c.currentTime, 0.8);
+    mNext = c.currentTime + 0.1;
+    mTimer = setInterval(() => {
+      while (mNext < c.currentTime + 0.25) { scheduleBeat(mBeat++, mNext); mNext += BEAT; }
+    }, 60);
+  }
+  function musicStop() {
+    if (!mTimer) return;
+    clearInterval(mTimer); mTimer = null;
+    if (mBus) { mBus.gain.cancelScheduledValues(ctx.currentTime); mBus.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.25); }
+  }
+  function duck(sec) { // la musique s'efface pendant une animation, puis revient
+    if (!mBus || !mTimer) return;
+    mBus.gain.cancelScheduledValues(ctx.currentTime);
+    mBus.gain.setTargetAtTime(MUSIC_VOL * 0.15, ctx.currentTime, 0.15);
+    clearTimeout(mDuck);
+    mDuck = setTimeout(() => { if (mTimer) mBus.gain.setTargetAtTime(MUSIC_VOL, ctx.currentTime, 0.6); }, sec * 1000);
+  }
+  const toggleMusic = () => {
+    if (musicOn && !mTimer) { musicStart(); return true; } // 1er clic : la lancer plutôt que la couper
+    musicOn = !musicOn; localStorage.setItem('tv-music', musicOn ? '1' : '0');
+    if (musicOn) musicStart(); else musicStop();
+    return musicOn;
+  };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) musicStop(); else musicStart(); });
+
+  /* --- Commentateur : synthèse vocale intégrée au navigateur (gratuite) --- */
+  let voiceOn = localStorage.getItem('tv-voice') !== '0';
+  let curPrio = 0, frVoice = null;
+  const hasSpeech = 'speechSynthesis' in window;
+  const pickVoice = () => {
+    if (!hasSpeech) return null;
+    const vs = speechSynthesis.getVoices().filter(v => /^fr/i.test(v.lang));
+    return vs.find(v => /fr-FR/i.test(v.lang) && /Thomas|Google|Paul|Henri/i.test(v.name)) || vs.find(v => /fr-FR/i.test(v.lang)) || vs[0] || null;
+  };
+  if (hasSpeech) speechSynthesis.onvoiceschanged = () => { frVoice = pickVoice(); };
+  // priorité : 1 = couché (sauté si le commentateur parle déjà), 2 = grosse relance, 3 = tapis (coupe la parole)
+  function say(text, prio = 1, pitch = 1) {
+    if (!voiceOn || !hasSpeech) return;
+    if (speechSynthesis.speaking || speechSynthesis.pending) {
+      if (prio > curPrio) speechSynthesis.cancel();
+      else if (prio === 1 || speechSynthesis.pending) return;
+    }
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'fr-FR'; frVoice = frVoice || pickVoice(); if (frVoice) u.voice = frVoice;
+    u.rate = 1.08; u.pitch = pitch;
+    u.onend = u.onerror = () => { curPrio = 0; };
+    curPrio = prio;
+    if (prio > 1) duck(2.2);
+    speechSynthesis.speak(u);
+  }
+  const toggleVoice = () => {
+    voiceOn = !voiceOn; localStorage.setItem('tv-voice', voiceOn ? '1' : '0');
+    if (!voiceOn && hasSpeech) speechSynthesis.cancel();
+    return voiceOn;
+  };
 
   function tone(f, dur, { type = 'sine', vol = 0.15, at = 0, to = null, vib = 0 } = {}) {
     const c = ensure(); if (!c || muted) return;
@@ -217,10 +339,10 @@ const FX = (() => {
       <div class="bk-name">${esc(p.name)}</div>
       <div class="bk-joke">${esc(jokes[Math.floor(Math.random() * jokes.length)])}</div>`;
     document.body.appendChild(el);
-    play(sc.sound);
+    play(sc.sound); duck(5.2);
     setTimeout(() => el.classList.add('out'), 4600);
     setTimeout(() => { el.remove(); nextBk(); }, 5100);
   }
 
-  return { play, toggleMute, isMuted: () => muted, toast, confetti, bankrupt, SCENES: SCENE_KEYS };
+  return { play, toggleMute, isMuted: () => muted, toggleMusic, isMusicOn: () => musicOn, say, toggleVoice, isVoiceOn: () => voiceOn, hasSpeech, toast, confetti, bankrupt, SCENES: SCENE_KEYS };
 })();

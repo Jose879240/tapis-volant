@@ -133,6 +133,7 @@ function onEvent(ev) {
     case 'vote': voteAnimation(ev); break;
     case 'gameover': FX.play('win'); FX.confetti(); break;
     case 'emote': showEmote(ev.id, ev.e); break;
+    case 'announce': announce(ev); break;
   }
 }
 
@@ -292,20 +293,21 @@ function renderGame() {
   App.turnKey = tk;
 }
 
+const hlCls = (g, c, board) => !g.highlight || !g.highlight.length || c < 0 ? "" : g.highlight.includes(c) ? " hl" : board ? " dim" : "";
 function pokerSeat(s, g, x, y) {
   const mood = s.out || s.folded ? 'sad' : s.won > 0 ? 'happy' : 'normal';
   const turn = g.toAct === s.id;
   const cls = ['seat', s.id === App.me.id && 'me', turn && 'turn', s.folded && 'folded', s.out && 'out', s.won > 0 && 'winner'].filter(Boolean).join(' ');
   const badge = s.won > 0 ? `+${fmt(s.won)}${s.handName ? ' · ' + s.handName : ''}` : s.handName || s.last;
   return `<div class="${cls}" data-id="${s.id}" style="left:${x}%;top:${y}%">
-    <div class="hole">${s.out ? '' : s.cards.map((c, ci) => cardHTML(c, `p${g.hand}-${s.id}-${ci}`, s.id === App.me.id ? '' : 'sm')).join('')}</div>
+    <div class="hole">${s.out ? '' : s.cards.map((c, ci) => cardHTML(c, `p${g.hand}-${s.id}-${ci}`, (s.id === App.me.id ? "" : "sm") + hlCls(g, c, false))).join('')}</div>
     <div class="av-wrap">${Avatars.html(s.avatar, mood)}${g.dealer === s.id && !s.out ? '<div class="dbtn">D</div>' : ''}</div>
     <div class="plate">${levelTag(s)}<b>${esc(s.name)}</b><span>${s.out ? '💀 Ruiné' : '🪙 ' + fmt(s.chips)}</span>${turn ? timerHTML(g) : ''}</div>
     ${badge ? `<div class="badge ${s.won > 0 ? 'win' : ''}">${esc(badge)}</div>` : ''}
   </div>`;
 }
 function pokerCenter(g) {
-  const slots = Array.from({ length: 5 }, (_, i) => g.board[i] !== undefined ? cardHTML(g.board[i], `b${g.hand}-${i}`) : '<div class="card slot"></div>').join('');
+  const slots = Array.from({ length: 5 }, (_, i) => g.board[i] !== undefined ? cardHTML(g.board[i], `b${g.hand}-${i}`, hlCls(g, g.board[i], true)) : '<div class="card slot"></div>').join('');
   const totalPot = g.pot + g.seats.reduce((a, s) => a + s.bet, 0);
   return `<div class="center">
     <div class="board">${slots}</div>
@@ -426,11 +428,52 @@ function renderOver(g) {
   </div>`);
 }
 
-function showEmote(id, e) {
+/* ---------- Annonces du commentateur ---------- */
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const ANN = {
+  allin: {
+    ico: '💥', title: 'TAPIS !', prio: 3, pitch: 1.15, ms: 2800,
+    line: e => `${e.name} pousse ${fmt(e.amount)} jetons au milieu`,
+    say: ['Tapis ! {n} pousse tous ses jetons !', '{n} fait tapis ! Ça sent la poudre !', 'All-in pour {n} ! Qui ose suivre ?', '{n} envoie tout ! {a} jetons au milieu !', 'Oh là là, {n} met tout son tapis !'],
+  },
+  raise: {
+    ico: '🔥', title: 'GROSSE RELANCE', prio: 2, pitch: 1.05, ms: 2400,
+    line: e => `${e.name} relance à ${fmt(e.amount)} (+${e.pct} % du pot)`,
+    say: ['Grosse relance de {n} !', '{n} met la pression : {a} jetons !', 'Ouh là, {n} relance fort !', '{n} monte à {a}. Qui suit ?', '{n} sort l\'artillerie lourde !'],
+  },
+  bet: {
+    ico: '🔥', title: 'GROSSE MISE', prio: 2, pitch: 1.05, ms: 2400,
+    line: e => `${e.name} mise ${fmt(e.amount)} (${e.pct} % du pot)`,
+    say: ['Grosse mise de {n} !', '{n} attaque avec {a} jetons !', '{n} ouvre fort : {a} jetons !', '{n} tape du poing sur la table !'],
+  },
+  fold: {
+    ico: '🙈', title: 'COUCHÉ', prio: 1, pitch: 0.95, ms: 1500,
+    line: e => `${e.name} jette ses cartes`,
+    say: ['{n} se couche.', '{n} jette ses cartes.', '{n} abandonne.', '{n} passe son tour. Sage décision… ou pas.', 'Et {n} se couche, les mains moites.'],
+  },
+};
+function announce(ev) {
+  const a = ANN[ev.kind]; if (!a) return;
+  const amount = fmt(ev.amount).replace(/\s/g, ' ');
+  FX.say(pick(a.say).replace('{n}', ev.name).replace('{a}', amount), a.prio, a.pitch);
+  showEmote(ev.id, a.ico + ' ' + a.title, 'shout k-' + ev.kind);
+  // la bannière n'écrase pas une annonce plus importante encore affichée
+  const now = Date.now();
+  if (App.annUntil > now && App.annPrio > a.prio) return;
+  App.annPrio = a.prio; App.annUntil = now + a.ms;
+  const el = $('#announce');
+  el.className = 'announce k-' + ev.kind;
+  el.innerHTML = `<span class="ico">${a.ico}</span><div><b>${a.title}</b><small>${esc(a.line(ev))}</small></div>`;
+  void el.offsetWidth; el.classList.add('show');
+  clearTimeout(App.annT);
+  App.annT = setTimeout(() => el.classList.remove('show'), a.ms);
+}
+
+function showEmote(id, e, cls = '') {
   const p = App.seatPos[id]; if (!p) return;
   const el = document.createElement('div');
-  el.className = 'emote-pop'; el.textContent = e;
-  el.style.left = p.x + '%'; el.style.top = p.y + '%';
+  el.className = 'emote-pop ' + cls; el.textContent = e;
+  el.style.left = (cls ? Math.min(84, Math.max(16, p.x)) : p.x) + '%'; el.style.top = p.y + '%'; // bulles d'annonce gardées à l'écran
   $('#emotes').appendChild(el);
   setTimeout(() => el.remove(), 2200);
 }
@@ -477,6 +520,12 @@ document.addEventListener('change', e => {
   if (t.dataset.setting) App.send({ t: 'host', cmd: 'settings', settings: { [t.dataset.setting]: +t.value } });
 });
 $('#mute').onclick = () => { $('#mute').textContent = FX.toggleMute() ? '🔇' : '🔊'; };
+const syncMusicBtns = () => document.querySelectorAll(".musicbtn").forEach(b => { const on = FX.isMusicOn(); b.classList.toggle("off", !on); b.title = on ? "Couper la musique" : "Lancer la musique"; });
+document.querySelectorAll(".musicbtn").forEach(b => b.onclick = () => { FX.toggleMusic(); syncMusicBtns(); });
+syncMusicBtns();
+const syncVoiceBtn = () => document.querySelectorAll(".voicebtn").forEach(b => { const on = FX.isVoiceOn(); b.classList.toggle("off", !on); b.title = on ? "Couper le commentateur" : "Activer le commentateur"; if (!FX.hasSpeech) b.classList.add("hidden"); });
+document.querySelectorAll(".voicebtn").forEach(b => b.onclick = () => { FX.toggleVoice(); syncVoiceBtn(); });
+syncVoiceBtn();
 $('#btnEnd').onclick = () => { if (confirm('Terminer la partie maintenant et afficher le classement ?')) App.send({ t: 'host', cmd: 'endGame' }); };
 document.querySelectorAll('[data-quit]').forEach(b => b.onclick = () => {
   if (!confirm(App.isHost ? 'Quitter ? La partie s\'arrêtera pour tout le monde.' : 'Quitter la partie ?')) return;

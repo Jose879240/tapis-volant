@@ -46,7 +46,7 @@ class PokerGame {
     }
     for (const s of this.seats) Object.assign(s, { hole: [], bet: 0, total: 0, folded: s.out, allIn: false, acted: false, last: '', show: false, won: 0, handName: '' });
     this.dealer = this.next(this.dealer, s => !s.out);
-    this.deck = Cards.newDeck(); this.board = []; this.winners = []; this.raises = 0;
+    this.deck = Cards.newDeck(); this.board = []; this.winners = []; this.highlight = []; this.raises = 0;
     let sbI, bbI;
     if (alive.length === 2) { sbI = this.dealer; bbI = this.next(sbI, s => !s.out); }
     else { sbI = this.next(this.dealer, s => !s.out); bbI = this.next(sbI, s => !s.out); }
@@ -126,6 +126,7 @@ class PokerGame {
     const s = this.seats[this.toAct];
     if (!s || s.id !== id) return;
     const toCall = this.currentBet - s.bet;
+    const potBefore = this.potTotal() + Math.max(0, toCall), betBefore = this.currentBet, wasAllIn = s.allIn; // pot une fois sa part payée
     switch (d.a) {
       case 'fold': s.folded = true; s.last = 'Couché'; break;
       case 'check':
@@ -156,9 +157,17 @@ class PokerGame {
       }
       default: return;
     }
+    // annonces : couché, tapis, relance (ou mise) de plus de 50 % du pot (mesuré après avoir payé sa part)
+    if (d.a === 'fold') this.announce(s, 'fold');
+    else if (s.allIn && !wasAllIn) this.announce(s, 'allin', s.bet);
+    else if (d.a === 'raise' && potBefore > 0 && s.bet - betBefore > potBefore * 0.5)
+      this.announce(s, betBefore ? 'raise' : 'bet', s.bet, Math.round((s.bet - betBefore) / potBefore * 100));
     s.acted = true;
     this.clear(this.turnTimer); this.deadline = 0;
     this.afterAction(false);
+  }
+  announce(s, kind, amount = 0, pct = 0) {
+    this.hooks.event({ type: 'announce', kind, id: s.id, name: s.name.replace(/ \(IA\)$/, ''), amount, pct });
   }
 
   nextStreet() {
@@ -171,6 +180,7 @@ class PokerGame {
     this.hooks.event({ type: 'sound', name: 'deal' });
     const active = this.inHand().filter(s => !s.allIn);
     if (active.length <= 1) {               // tout le monde à tapis : on dévoile et on déroule
+      this.refundUncalled();
       this.phase = 'runout';
       for (const s of this.inHand()) s.show = true;
       this.changed();
@@ -182,13 +192,24 @@ class PokerGame {
     this.prompt();
   }
 
+  /* La part d'une mise que personne n'a pu suivre revient à son auteur : ce n'est pas un gain */
+  refundUncalled() {
+    const [t, s2] = this.seats.slice().sort((a, b) => b.total - a.total);
+    if (!t || !s2 || t.total <= s2.total) return;
+    const d = t.total - s2.total;
+    t.total -= d; t.chips += d; t.bet = Math.max(0, t.bet - d);
+    if (t.chips > 0) t.allIn = false;
+  }
+
   winUncontested(w) {
     this.phase = 'showdown'; this.toAct = -1; this.deadline = 0;
+    this.refundUncalled();
     const pot = this.potTotal();
     w.chips += pot; w.won = pot;
     for (const s of this.seats) s.bet = 0;
     this.winners = [{ id: w.id, amount: pot }];
-    this.message = `${w.name} remporte ${pot} jetons`;
+    this.highlight = [];
+    this.message = `${w.name} remporte ${pot} jetons (les autres se sont couchés)`;
     this.hooks.event({ type: 'sound', name: 'win' });
     this.changed();
     this.later(() => this.endHand(), 2600);
@@ -196,15 +217,18 @@ class PokerGame {
 
   showdown() {
     this.phase = 'showdown'; this.toAct = -1;
+    this.refundUncalled();
     const inHand = this.inHand();
     for (const s of inHand) {
+      const all = [...s.hole, ...this.board];
       s.show = true;
-      s.score = Cards.evaluate([...s.hole, ...this.board]);
-      s.handName = Cards.handName(s.score);
+      s.score = Cards.evaluate(all);
+      s.handName = Cards.describe(s.score);
+      s.best = Cards.best5(all);
     }
-    // pots secondaires
+    // pot principal puis pots annexes
     const levels = [...new Set(this.seats.filter(s => s.total > 0).map(s => s.total))].sort((a, b) => a - b);
-    let prev = 0; const won = new Map();
+    let prev = 0; const won = new Map(); const pots = [];
     for (const lvl of levels) {
       let amount = 0;
       for (const s of this.seats) amount += Math.max(0, Math.min(s.total, lvl) - prev);
@@ -216,17 +240,27 @@ class PokerGame {
       const ws = elig.filter(s => s.score === best);
       const share = Math.floor(amount / ws.length);
       ws.forEach((w, k) => won.set(w, (won.get(w) || 0) + share + (k === 0 ? amount - share * ws.length : 0)));
+      const key = ws.map(w => w.id).join(',');
+      const last = pots[pots.length - 1];
+      if (last && last.key === key) last.amount += amount; else pots.push({ key, ws, amount, elig });
     }
     this.winners = [];
     for (const [s, amt] of won) { s.chips += amt; s.won = amt; this.winners.push({ id: s.id, amount: amt, hand: s.handName }); }
-    const top = this.winners.slice().sort((a, b) => b.amount - a.amount)[0];
-    const ts = this.seats.find(s => s.id === top.id);
-    this.message = this.winners.length > 1
-      ? `Pot partagé — ${this.winners.map(w => this.seats.find(s => s.id === w.id).name).join(', ')}`
-      : `${ts.name} gagne ${top.amount} avec ${ts.handName}`;
+    const names = ws => ws.map(w => w.name).join(' et ');
+    const kick = p => {   // même nom de main : préciser la carte qui fait la différence
+      const w = p.ws[0], rival = p.elig.filter(s => s !== w && s.handName === w.handName).sort((a, b) => b.score - a.score)[0];
+      const k = rival && Cards.decider(w.score, rival.score);
+      return k ? ` (départagé au kicker ${k})` : '';
+    };
+    const potText = p => p.ws.length > 1
+      ? `${names(p.ws)} se partagent ${p.amount} (${p.ws[0].handName})`
+      : `${p.ws[0].name} gagne ${p.amount} avec ${p.ws[0].handName}${kick(p)}`;
+    this.message = pots.length === 1 ? potText(pots[0])
+      : pots.map((p, i) => (i === 0 ? 'Pot principal : ' : 'Pot annexe : ') + potText(p)).join(' · ');
+    this.highlight = [...new Set(pots.flatMap(p => p.ws.flatMap(w => w.best)))];
     this.hooks.event({ type: 'sound', name: 'win' });
     this.changed();
-    this.later(() => this.endHand(), 5200);
+    this.later(() => this.endHand(), 6000);
   }
 
   endHand() {
@@ -275,7 +309,7 @@ class PokerGame {
   view(pid) {
     const me = this.seats.find(s => s.id === pid);
     let myHand = '';
-    if (me && me.hole.length && this.board.length >= 3 && !me.folded) myHand = Cards.handName(Cards.evaluate([...me.hole, ...this.board]));
+    if (me && me.hole.length && this.board.length >= 3 && !me.folded) myHand = Cards.describe(Cards.evaluate([...me.hole, ...this.board]));
     const cur = this.seats[this.toAct];
     return {
       type: 'poker', phase: this.phase, hand: this.hand, sb: this.sb, bb: this.bb, board: this.board, street: this.street,
@@ -283,7 +317,7 @@ class PokerGame {
       minRaiseTo: me ? Math.min(this.currentBet + this.minRaise, me.bet + me.chips) : 0,
       toAct: cur && this.phase === 'betting' ? cur.id : null, turnLeft: this.deadline ? this.deadline - Date.now() : 0,
       turnTotal: this.s.turnTime * 1000,
-      dealer: this.seats[this.dealer]?.id, message: this.message, winners: this.winners, myHand, ranking: this.ranking,
+      dealer: this.seats[this.dealer]?.id, message: this.message, winners: this.winners, highlight: this.phase === "showdown" ? (this.highlight || []) : [], myHand, ranking: this.ranking,
       seats: this.seats.map(s => ({
         id: s.id, name: s.name, avatar: s.avatar, isAI: s.isAI, level: s.level, chips: s.chips, bet: s.bet,
         folded: s.folded, allIn: s.allIn, out: s.out, last: s.last, won: s.won, handName: s.show ? s.handName : '',
