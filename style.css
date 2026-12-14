@@ -563,3 +563,12 @@ body.drunk-4 #game .table-wrap { filter: blur(3.2px); }
 @media (max-width: 520px) { .slot-ui { grid-template-columns: 1fr 1fr; } .spinbtn { grid-column: 1 / -1; order: -1; } .machine { padding: 10px; } }
 .cell.red { color: #c1121f; }
 @media (max-width: 600px) { .casino-head h2 { font-size: 1.3rem; } }
+/* console admin */
+.over-box.admin { display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
+.over-box.admin .wallet { align-self: center; }
+.over-box.admin input { width: 100%; }
+.adm-row { display: flex; gap: 8px; justify-content: center; }
+.adm-row input { flex: 1; }
+.adm-quick { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+#admLog { background: #000a; border-radius: 10px; padding: 10px; text-align: left; font-size: .78rem; max-height: 180px; overflow: auto; white-space: pre-wrap; margin: 0; }
+.wallet-chip, .casino-head .wallet { cursor: pointer; user-select: none; }

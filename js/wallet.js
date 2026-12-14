@@ -35,6 +35,9 @@ const Wallet = (() => {
     setLook(l) { st.look = l; save(); },
     canHelp() { return st.coins < 20 && Date.now() - st.lastHelp > 3600e3; },
     help() { if (!this.canHelp()) return false; st.lastHelp = Date.now(); st.coins += 150; save(); return true; },
+    set(n) { st.coins = Math.max(0, Math.round(n) || 0); save(); },
+    ownAll(ids) { ids.forEach(id => { if (!st.owned.includes(id)) st.owned.push(id); }); save(); },
+    reset() { st = def(); save(); },
     record(win) { st.stats.games++; if (win) st.stats.wins++; save(); },
   };
 })();
