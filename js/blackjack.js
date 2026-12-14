@@ -8,7 +8,7 @@ class BlackjackGame {
       chips: settings.stack, bet: 0, hand: [], status: '', result: '', delta: 0, out: false, outRound: 0,
       ready: false, done: false, bj: false,
     }));
-    this.shoe = Cards.newDeck(6); this.count = 0;
+    this.shoe = Cards.newDeck(6); this.count = 0; this.shoeId = 1;
     this.round = 0; this.dealer = []; this.hideHole = true;
     this.phase = 'starting'; this.toAct = -1; this.deadline = 0; this.message = 'Le croupier mélange…';
     this.timers = new Set();
@@ -22,7 +22,7 @@ class BlackjackGame {
   destroy() { this.dead = true; this.timers.forEach(clearTimeout); this.timers.clear(); }
   changed() { this.hooks.change(); }
   draw(visible = true) {
-    if (!this.shoe.length) { this.shoe = Cards.newDeck(6); this.count = 0; }
+    if (!this.shoe.length) { this.shoe = Cards.newDeck(6); this.count = 0; this.shoeId++; }
     const c = this.shoe.pop();
     if (visible) this.count += Cards.hiLo(c);
     return c;
@@ -34,17 +34,18 @@ class BlackjackGame {
     const alive = this.seats.filter(s => !s.out);
     if (!alive.length || this.round >= this.s.bjRounds) return this.gameOver();
     if (this.shoe.length < 78) {
-      this.shoe = Cards.newDeck(6); this.count = 0;
+      this.shoe = Cards.newDeck(6); this.count = 0; this.shoeId++;
       this.hooks.event({ type: 'toast', text: '🔀 Le croupier mélange le sabot' });
     }
     this.round++;
+    for (const s of this.seats) if (s.drunk > 0) s.drunk--;
     for (const s of this.seats) Object.assign(s, { bet: 0, hand: [], status: '', result: '', delta: 0, ready: false, done: false, bj: false });
     this.dealer = []; this.hideHole = true; this.toAct = -1;
     this.phase = 'betting';
     this.deadline = Date.now() + 20000;
     this.message = `Manche ${this.round}/${this.s.bjRounds} — faites vos mises`;
     for (const s of alive) if (s.isAI) {
-      this.later(() => this.placeBet(s.id, AI.bjBet(s.level || 2, s.chips, this.s.minBet, this.trueCount())), 500 + Math.random() * 1800);
+      this.later(() => this.placeBet(s.id, AI.bjBet(s.drunk > 0 ? 1 : (s.level || 2), s.chips, this.s.minBet, this.trueCount())), 500 + Math.random() * 1800);
     }
     this.betTimer = this.later(() => this.deal(), 20000);
     this.changed();
@@ -111,7 +112,7 @@ class BlackjackGame {
     const s = this.seats[this.toAct];
     if (!s || !s.isAI) return;
     const canDouble = s.hand.length === 2 && s.chips >= s.bet;
-    this.act(s.id, { a: AI.bjMove(s.level || 2, s.hand, this.dealer[0], canDouble) });
+    this.act(s.id, { a: AI.bjMove(s.drunk > 0 ? 1 : (s.level || 2), s.hand, this.dealer[0], canDouble) });
   }
   act(id, d) {
     if (this.phase !== 'playing') return;
@@ -203,6 +204,7 @@ class BlackjackGame {
     if (this.phase === 'betting' && !s.ready && !s.out) this.later(() => this.placeBet(s.id, AI.bjBet(2, s.chips, this.s.minBet, 0)), 500);
     if (this.phase === 'playing' && this.seats[this.toAct] === s) { this.clear(this.turnTimer); this.prompt(); }
   }
+  makeDrunk(id, hands) { const s = this.seats.find(x => x.id === id); if (s) s.drunk = Math.max(s.drunk || 0, hands); }
   restoreHuman(oldId, newId, name) {
     const s = this.seats.find(x => x.id === oldId);
     if (!s) return;
@@ -215,7 +217,7 @@ class BlackjackGame {
     const dealerCards = this.hideHole && this.dealer.length === 2 ? [this.dealer[0], -1] : this.dealer;
     const dealerTotal = this.dealer.length ? Cards.bjTotal(dealerCards.filter(c => c >= 0)).total : 0;
     return {
-      type: 'blackjack', phase: this.phase, round: this.round, rounds: this.s.bjRounds, minBet: this.s.minBet,
+      type: "blackjack", phase: this.phase, round: this.round, rounds: this.s.bjRounds, minBet: this.s.minBet, shoeId: this.shoeId, shoeLeft: this.shoe.length,
       dealer: dealerCards, dealerTotal, message: this.message, ranking: this.ranking || [],
       toAct: cur && this.phase === 'playing' ? cur.id : null,
       turnLeft: this.deadline ? this.deadline - Date.now() : 0,

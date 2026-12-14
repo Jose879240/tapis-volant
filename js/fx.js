@@ -2,6 +2,22 @@
 const FX = (() => {
   let ctx = null;
   let muted = localStorage.getItem('tv-muted') === '1';
+  /* Sortie générale : un filtre qu'on ferme quand le joueur a trop bu (son étouffé) */
+  let master = null, drunkLvl = 0, hicTimer = null;
+  const out = () => {
+    if (!master) {
+      master = ctx.createBiquadFilter(); master.type = 'lowpass'; master.frequency.value = 20000; master.Q.value = 0.7;
+      master.connect(ctx.destination);
+    }
+    return master;
+  };
+  function setDrunk(lvl) {
+    drunkLvl = lvl;
+    const c = ensure();
+    if (c) out().frequency.setTargetAtTime([20000, 1500, 950, 650, 420][lvl] || 20000, c.currentTime, 0.4);
+    clearInterval(hicTimer);
+    if (lvl >= 3) hicTimer = setInterval(() => play('hic'), lvl === 4 ? 5000 : 9000);
+  }
   const ensure = () => {
     if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } }
     if (ctx.state === 'suspended') ctx.resume();
@@ -71,7 +87,7 @@ const FX = (() => {
     if (!c || !musicOn || mTimer || document.hidden) return;
     if (!mBus) {
       mBus = c.createGain(); mBus.gain.value = 0.0001;
-      const comp = c.createDynamicsCompressor(); mBus.connect(comp); comp.connect(c.destination);
+      const comp = c.createDynamicsCompressor(); mBus.connect(comp); comp.connect(out());
     }
     mBus.gain.cancelScheduledValues(c.currentTime);
     mBus.gain.setTargetAtTime(MUSIC_VOL, c.currentTime, 0.8);
@@ -119,7 +135,8 @@ const FX = (() => {
     }
     const u = new SpeechSynthesisUtterance(text);
     u.lang = 'fr-FR'; frVoice = frVoice || pickVoice(); if (frVoice) u.voice = frVoice;
-    u.rate = 1.08; u.pitch = pitch;
+    u.rate = drunkLvl ? 0.95 - drunkLvl * 0.07 : 1.08; u.pitch = drunkLvl ? pitch * (0.85 - drunkLvl * 0.05) : pitch;
+    if (drunkLvl >= 2) u.text = text.replace(/ /, " hic ! ");
     u.onend = u.onerror = () => { curPrio = 0; };
     curPrio = prio;
     if (prio > 1) duck(2.2);
@@ -146,7 +163,7 @@ const FX = (() => {
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
     let node = o;
     if (type === 'sawtooth') { const f2 = c.createBiquadFilter(); f2.type = 'lowpass'; f2.frequency.value = 900; o.connect(f2); node = f2; }
-    node.connect(g); g.connect(c.destination);
+    node.connect(g); g.connect(out());
     o.start(t0); o.stop(t0 + dur + 0.05);
   }
   function noise(dur, vol = 0.12, at = 0, freq = 3000, toFreq = null, fadeIn = false) {
@@ -158,7 +175,7 @@ const FX = (() => {
     const t0 = c.currentTime + at;
     s.buffer = b; f.type = 'bandpass'; f.frequency.setValueAtTime(freq, t0); g.gain.value = vol;
     if (toFreq) f.frequency.exponentialRampToValueAtTime(toFreq, t0 + dur);
-    s.connect(f); f.connect(g); g.connect(c.destination); s.start(t0);
+    s.connect(f); f.connect(g); g.connect(out()); s.start(t0);
   }
   const SOUNDS = {
     chip: () => { tone(2600, 0.05, { type: 'triangle', vol: 0.12 }); tone(3300, 0.05, { type: 'triangle', vol: 0.1, at: 0.045 }); },
@@ -174,6 +191,11 @@ const FX = (() => {
       }, 0);
     },
     vote: () => [392, 523, 659, 784, 1047].forEach((f, i) => tone(f, 0.3, { type: 'triangle', vol: 0.1, at: i * 0.08 })),
+    reel: () => { noise(0.05, 0.35, 0, 900); tone(140, 0.08, { type: "square", vol: 0.08 }); },
+    slotwin: () => [659, 784, 988, 1319].forEach((f, i) => tone(f, 0.18, { type: "square", vol: 0.06, at: i * 0.07 })),
+    jackpot: () => { for (let i = 0; i < 14; i++) tone([523, 659, 784, 1047][i % 4] * (i > 7 ? 2 : 1), 0.16, { type: "square", vol: 0.06, at: i * 0.08 }); [0.2, 0.5, 0.8].forEach(t => noise(0.3, 0.15, t, 6000)); },
+    hic: () => tone(380, 0.12, { type: "triangle", vol: 0.18, to: 900 }),
+    gulp: () => [0, 0.18, 0.36].forEach(t => tone(220, 0.12, { vol: 0.15, at: t, to: 120 })),
     // éliminations
     strike: () => {
       noise(1.1, 0.12, 0, 180, 400, true);                       // la boule roule
@@ -344,5 +366,5 @@ const FX = (() => {
     setTimeout(() => { el.remove(); nextBk(); }, 5100);
   }
 
-  return { play, toggleMute, isMuted: () => muted, toggleMusic, isMusicOn: () => musicOn, say, toggleVoice, isVoiceOn: () => voiceOn, hasSpeech, toast, confetti, bankrupt, SCENES: SCENE_KEYS };
+  return { play, toggleMute, isMuted: () => muted, toggleMusic, isMusicOn: () => musicOn, setDrunk, say, toggleVoice, isVoiceOn: () => voiceOn, hasSpeech, toast, confetti, bankrupt, SCENES: SCENE_KEYS };
 })();

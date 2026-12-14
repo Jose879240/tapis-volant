@@ -14,11 +14,8 @@ const App = {
 /* ---------- Accueil ---------- */
 function initHome() {
   $('#name').value = App.me.name;
-  const grid = $('#avatarGrid');
-  grid.innerHTML = Avatars.LIST.map(a => `
-    <button class="av-pick ${a.k === App.me.avatar ? 'sel' : ''}" data-av="${a.k}" title="${esc(a.n)}">
-      ${Avatars.html(a.k, 'happy')}<span>${esc(a.n)}</span>
-    </button>`).join('');
+  const grid = $("#avatarGrid");
+  renderAvatarGrid();
   grid.addEventListener('click', e => {
     const b = e.target.closest('.av-pick'); if (!b) return;
     App.me.avatar = b.dataset.av; localStorage.setItem('tv-avatar', App.me.avatar);
@@ -30,6 +27,12 @@ function initHome() {
   $('#btnJoin').onclick = joinRoom;
   $('#joinCode').addEventListener('keydown', e => { if (e.key === 'Enter') joinRoom(); });
   $('#joinCode').addEventListener('input', e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); });
+}
+function renderAvatarGrid() {
+  $("#avatarGrid").innerHTML = Avatars.LIST.map(a => `
+    <button class="av-pick ${a.k === App.me.avatar ? "sel" : ""}" data-av="${a.k}" title="${esc(a.n)}">
+      ${Avatars.html({ ...Shop.cleanLook(a.k, Wallet.look), base: a.k }, "happy")}<span>${esc(a.n)}</span>
+    </button>`).join("");
 }
 function readName() {
   const n = $('#name').value.trim().replace(/[<>&"]/g, '').slice(0, 16);
@@ -50,7 +53,7 @@ async function createRoom() {
   });
   busy(false);
   App.isHost = true; App.me.id = 'host'; App.net = net;
-  room = App.host = new HostRoom(net.code, App.me, (pid, msg) => {
+  room = App.host = new HostRoom(net.code, { ...App.me, avatar: Shop.myAvatar() }, (pid, msg) => {
     if (pid === 'host') queueMicrotask(() => receive(msg)); else net.send(pid, msg);
   });
   App.send = m => room.onMessage('host', m);
@@ -80,7 +83,7 @@ const TOKEN = sessionStorage.getItem('tv-token') || (() => {
 async function connect(code) {
   const conn = await Net.join(code, { data: m => { App.lastMsg = Date.now(); receive(m); }, close: connLost });
   App.net = conn; App.me.id = conn.id; App.send = m => conn.send(m);
-  conn.send({ t: 'join', name: App.me.name, avatar: App.me.avatar, token: TOKEN });
+  conn.send({ t: "join", name: App.me.name, avatar: Shop.myAvatar(), token: TOKEN });
 }
 async function connLost() {
   if (App.leaving || App.reconnecting) return;
@@ -131,7 +134,8 @@ function onEvent(ev) {
     case 'sound': FX.play(ev.name); break;
     case 'bankrupt': FX.bankrupt(ev); break;
     case 'vote': voteAnimation(ev); break;
-    case 'gameover': FX.play('win'); FX.confetti(); break;
+    case "gameover": FX.play("win"); FX.confetti(); Shop.reward(ev); break;
+    case "drink": Shop.onDrink(ev); break;
     case 'emote': showEmote(ev.id, ev.e); break;
     case 'announce': announce(ev); break;
   }
@@ -140,7 +144,8 @@ function onEvent(ev) {
 function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id)); }
 function render() {
   const r = App.room; if (!r) return;
-  if (r.phase === 'lobby') { overlay(''); App.overSig = ''; show('lobby'); renderLobby(); }
+  if (App.sideScreen) { if (r.phase === "lobby") return; App.sideScreen = null; }
+  if (r.phase === 'lobby') { overlay(''); App.overSig = ''; App.lastReward = null; $("#bag").classList.add("hidden"); show('lobby'); renderLobby(); }
   else if (r.phase === 'vote' || r.phase === 'voteResult') { show('vote'); renderVote(); }
   else if (r.phase === 'playing' && App.game) { show('game'); renderGame(); }
 }
@@ -173,6 +178,7 @@ function renderLobby() {
       </div>
     </div>
     <h3>Joueurs (${r.players.length}/8)</h3>
+    <div class="lobby-side">💰 <b class="coins">${fmt(Wallet.coins)}</b> pépites <button class="btn sm" data-side="wardrobe">👕 Garde-robe</button><button class="btn sm" data-side="shop">🛍️ Boutique</button></div>
     <div class="pgrid">${cards}${empty}</div>
     <div class="lobby-foot">
       <div class="settings">
@@ -288,6 +294,7 @@ function renderGame() {
   $('#tableContent').innerHTML = html;
   renderActions(g);
   renderOver(g);
+  Shop.afterRender(g);
   const tk = g.toAct === App.me.id ? g.type + g.hand + g.round + g.street + g.currentBet : '';
   if (tk && tk !== App.turnKey) FX.play('turn');
   App.turnKey = tk;
@@ -301,7 +308,7 @@ function pokerSeat(s, g, x, y) {
   const badge = s.won > 0 ? `+${fmt(s.won)}${s.handName ? ' · ' + s.handName : ''}` : s.handName || s.last;
   return `<div class="${cls}" data-id="${s.id}" style="left:${x}%;top:${y}%">
     <div class="hole">${s.out ? '' : s.cards.map((c, ci) => cardHTML(c, `p${g.hand}-${s.id}-${ci}`, (s.id === App.me.id ? "" : "sm") + hlCls(g, c, false))).join('')}</div>
-    <div class="av-wrap">${Avatars.html(s.avatar, mood)}${g.dealer === s.id && !s.out ? '<div class="dbtn">D</div>' : ''}</div>
+    <div class="av-wrap">${Shop.seatTag(s.id)}${Avatars.html(s.avatar, mood)}${g.dealer === s.id && !s.out ? '<div class="dbtn">D</div>' : ''}</div>
     <div class="plate">${levelTag(s)}<b>${esc(s.name)}</b><span>${s.out ? '💀 Ruiné' : '🪙 ' + fmt(s.chips)}</span>${turn ? timerHTML(g) : ''}</div>
     ${badge ? `<div class="badge ${s.won > 0 ? 'win' : ''}">${esc(badge)}</div>` : ''}
   </div>`;
@@ -323,7 +330,7 @@ function bjSeat(s, g, x, y) {
   return `<div class="${cls}" data-id="${s.id}" style="left:${x}%;top:${y}%">
     <div class="hole bj">${s.cards.map((c, ci) => cardHTML(c, `j${g.round}-${s.id}-${ci}`, 'sm')).join('')}
       ${s.cards.length ? `<span class="total ${s.total > 21 ? 'bust' : ''}">${s.soft ? s.total - 10 + '/' : ''}${s.total}</span>` : ''}</div>
-    <div class="av-wrap">${Avatars.html(s.avatar, mood)}${turn || (g.phase === 'betting' && !s.ready && !s.out) ? timerHTML(g) : ''}</div>
+    <div class="av-wrap">${Shop.seatTag(s.id)}${Avatars.html(s.avatar, mood)}${turn || (g.phase === 'betting' && !s.ready && !s.out) ? timerHTML(g) : ''}</div>
     <div class="plate">${levelTag(s)}<b>${esc(s.name)}</b><span>${s.out ? '💀 Ruiné' : '🪙 ' + fmt(s.chips)}</span></div>
     ${res ? `<div class="badge ${g.phase === 'results' && s.delta > 0 ? 'win' : g.phase === 'results' && s.delta < 0 ? 'lose' : ''}">${esc(res)}</div>` : ''}
   </div>`;
@@ -422,6 +429,7 @@ function renderOver(g) {
   const rest = rk.slice(3).map((p, i) => `<li>${i + 4}. ${esc(p.name)}${p.chips !== undefined ? ' — 🪙 ' + fmt(p.chips) : ''}</li>`).join('');
   overlay(`<div class="over-box">
     <h2>${esc(g.message)}</h2>
+    ${Shop.rewardHTML()}
     <div class="podium">${pod}</div>
     ${rest ? `<ol class="rest">${rest}</ol>` : ''}
     ${App.isHost ? '<button class="btn gold big" data-act="lobby">🔁 Retour au salon (nouveau vote)</button>' : '<p class="wait">⏳ L\'hôte va relancer une partie…</p>'}
@@ -507,7 +515,7 @@ document.addEventListener('click', e => {
     case 'hit': play({ a: 'hit' }); break;
     case 'stand': play({ a: 'stand' }); break;
     case 'double': play({ a: 'double' }); break;
-    case 'previewBk': FX.bankrupt({ name: App.me.name, avatar: App.me.avatar }); break;
+    case "previewBk": FX.bankrupt({ name: App.me.name, avatar: Shop.myAvatar() }); break;
     case 'emote': App.send({ t: 'emote', e: b.dataset.e }); break;
   }
 });
@@ -536,5 +544,7 @@ window.addEventListener('beforeunload', e => { if (App.room && App.isHost && !Ap
 // rafraîchit le minuteur du vote
 setInterval(() => { if (App.room && App.room.phase === 'vote') { const bar = $('.vbar i'); if (!bar) renderVote(); } }, 1000);
 
+window.addEventListener("DOMContentLoaded", () => {
 initHome();
 if (sessionStorage.getItem("tv-room") && App.me.name) { $("#joinCode").value = sessionStorage.getItem("tv-room"); joinRoom(); }
+});

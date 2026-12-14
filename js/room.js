@@ -2,10 +2,10 @@
 class HostRoom {
   constructor(code, me, sendTo) {
     this.code = code; this.sendTo = sendTo;
-    this.players = [{ id: 'host', name: me.name, avatar: me.avatar, isAI: false, isHost: true, connected: true }];
+    this.players = [{ id: 'host', name: me.name, avatar: Avatars.sanitize(me.avatar), isAI: false, isHost: true, connected: true }];
     this.settings = { stack: 1000, sb: 10, blindEvery: 10, turnTime: 30, bjRounds: 15, minBet: 10 };
     this.phase = 'lobby'; this.votes = {}; this.voteEnds = 0; this.chosen = null; this.game = null;
-    this.lastSeen = {}; this.aiCount = 0;
+    this.lastSeen = {}; this.aiCount = 0; this.lastGift = {};
     this.watchdog = setInterval(() => this.checkAlive(), 4000);
   }
   humans() { return this.players.filter(p => !p.isAI && p.connected); }
@@ -27,6 +27,21 @@ class HostRoom {
         if (m.d.a === 'bet' && this.game.placeBet) this.game.placeBet(pid, m.d.amount);
         else this.game.act(pid, m.d);
         break;
+      case 'avatar': {   // changement de tenue (uniquement dans le salon)
+        const p = this.players.find(x => x.id === pid && !x.isAI);
+        if (p && this.phase === 'lobby') { p.avatar = Avatars.sanitize(m.avatar); this.sync(); }
+        break;
+      }
+      case 'gift': {     // un joueur offre une boisson à un autre (ou se l'offre)
+        const it = Wallet.DRINKS[m.item];
+        const from = this.players.find(x => x.id === pid), to = this.players.find(x => x.id === m.to);
+        if (!it || !from || !to || this.phase !== 'playing' || !this.game) break;
+        if (Date.now() - (this.lastGift[pid] || 0) < 6000) break;
+        this.lastGift[pid] = Date.now();
+        if (to.isAI && this.game.makeDrunk) this.game.makeDrunk(to.id, it.drink.lvl + 1);
+        this.event({ type: 'drink', from: pid, fromName: from.name, to: to.id, toName: to.name, item: m.item });
+        break;
+      }
       case 'emote':
         if (typeof m.e === 'string' && m.e.length <= 4) this.event({ type: 'emote', id: pid, e: m.e });
         break;
@@ -52,7 +67,7 @@ class HostRoom {
     if (this.phase !== 'lobby') return this.sendTo(pid, { t: 'error', text: 'Partie déjà en cours : attendez la prochaine !' });
     if (this.players.length >= 8) return this.sendTo(pid, { t: 'error', text: 'Table pleine (8 joueurs max).' });
     const name = String(m.name || 'Anonyme').replace(/[<>&"]/g, '').slice(0, 16) || 'Anonyme';
-    const avatar = Avatars.LIST.some(a => a.k === m.avatar) ? m.avatar : Avatars.LIST[0].k;
+    const avatar = Avatars.sanitize(m.avatar);
     this.players.push({ id: pid, name, avatar, isAI: false, connected: true, token });
     this.sendTo(pid, { t: 'welcome', id: pid });
     this.event({ type: 'toast', text: `👋 ${name} rejoint la table` });
@@ -84,7 +99,7 @@ class HostRoom {
         if (this.phase !== 'lobby' || this.players.length >= 8) return;
         const used = new Set(this.players.map(p => p.name));
         const name = AI.BOT_NAMES.find(n => !used.has(n)) || `Bot ${++this.aiCount}`;
-        const usedAv = new Set(this.players.map(p => p.avatar));
+        const usedAv = new Set(this.players.map(p => Avatars.baseOf(p.avatar)));
         const free = Avatars.LIST.filter(a => !usedAv.has(a.k));
         const av = (free.length ? free : Avatars.LIST)[Math.floor(Math.random() * (free.length || Avatars.LIST.length))].k;
         this.players.push({ id: 'ai' + Date.now() + Math.floor(Math.random() * 1000), name, avatar: av, isAI: true, level: Math.min(4, Math.max(1, m.level | 0 || 2)), connected: true });

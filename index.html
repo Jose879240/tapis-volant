@@ -8,7 +8,7 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🃏</text></svg>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=7">
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
   <script src="https://unpkg.com/three@0.149.0/build/three.min.js" integrity="sha384-RRHfJ6w1mTlKUBMYT/hvnRiOzEB/vyRV3DrQOseb6oYfvaZSfdd0byS4bHps0k2R" crossorigin="anonymous"></script>
 </head>
@@ -28,11 +28,20 @@
       </div>
       <p id="homeErr" class="err"></p>
     </div>
-    <p class="disclaimer">100 % gratuit · jetons fictifs sans aucune valeur · aucun argent réel · 3 à 8 joueurs (IA comprises)</p>
+    <div class="home-extra">
+      <div class="wallet-chip">💰 <b class="coins">0</b> pépites</div>
+      <button class="btn" data-side="shop">🛍️ Boutique</button>
+      <button class="btn" data-side="wardrobe">👕 Garde-robe</button>
+      <button class="btn gold" data-side="casino">🎰 Casino solo</button>
+    </div>
+    <p class="disclaimer">100 % gratuit · jetons et pépites fictifs sans aucune valeur · aucun argent réel · 3 à 8 joueurs (IA comprises)</p>
   </section>
 
   <section id="lobby" class="screen"><div id="lobbyInner" class="wrap"></div>
     <button class="btn ghost quit" data-quit>🚪 Quitter</button></section>
+
+  <section id="shop" class="screen"><div id="shopInner" class="wrap"></div></section>
+  <section id="casino" class="screen"><div id="casinoInner" class="wrap"></div></section>
 
   <section id="vote" class="screen"><div id="voteInner" class="wrap center-col"></div></section>
 
@@ -41,6 +50,7 @@
       <div class="brand">🃏 Tapis Volant</div>
       <div class="tinfo"><span class="codechip">Code <b id="topCode"></b></span><span id="topInfo"></span></div>
       <div class="tbtns">
+        <button class="btn ghost sm" id="btnBag" title="Mes bonus">🎒</button>
         <button class="btn ghost sm voicebtn" title="Commentateur">🎙️</button>
         <button class="btn ghost sm musicbtn" title="Musique d'ambiance">🎵</button>
         <button id="mute" class="btn ghost sm">🔊</button>
@@ -51,6 +61,7 @@
     <div class="table-wrap">
       <div id="table" class="table"><div class="felt"><div class="felt-logo">Tapis Volant</div></div><div id="tableContent"></div><div id="emotes"></div><div id="announce" class="announce"></div></div>
     </div>
+    <div id="hint" class="hint hidden"></div>
     <footer id="actions" class="actions"></footer>
   </section>
 
@@ -59,15 +70,20 @@
   <div id="busy" class="overlay hidden"><div class="busy-box"><div class="spinner"></div><p></p></div></div>
   <div id="netbanner" class="netbanner hidden"></div>
   <div id="toasts"></div>
+  <div id="bag" class="overlay hidden"></div>
+  <div id="drunkFx" class="drunk-fx"></div>
 
-  <script src="js/cards.js?v=6"></script>
-  <script src="js/ai.js?v=6"></script>
-  <script src="js/avatars.js?v=6"></script>
-  <script src="js/poker.js?v=6"></script>
-  <script src="js/blackjack.js?v=6"></script>
-  <script src="js/room.js?v=6"></script>
-  <script src="js/net.js?v=6"></script>
-  <script src="js/fx.js?v=6"></script>
-  <script src="js/main.js?v=6"></script>
+  <script src="js/wallet.js?v=7"></script>
+  <script src="js/cards.js?v=7"></script>
+  <script src="js/ai.js?v=7"></script>
+  <script src="js/avatars.js?v=7"></script>
+  <script src="js/poker.js?v=7"></script>
+  <script src="js/blackjack.js?v=7"></script>
+  <script src="js/room.js?v=7"></script>
+  <script src="js/net.js?v=7"></script>
+  <script src="js/fx.js?v=7"></script>
+  <script src="js/main.js?v=7"></script>
+  <script src="js/shop.js?v=7"></script>
+  <script src="js/slots.js?v=7"></script>
 </body>
 </html>

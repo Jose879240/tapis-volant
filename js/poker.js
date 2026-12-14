@@ -44,6 +44,7 @@ class PokerGame {
       this.bb = this.sb * 2;
       this.hooks.event({ type: 'toast', text: `⬆️ Les blindes montent : ${this.sb} / ${this.bb}` });
     }
+    for (const s of this.seats) if (s.drunk > 0) s.drunk--;
     for (const s of this.seats) Object.assign(s, { hole: [], bet: 0, total: 0, folded: s.out, allIn: false, acted: false, last: '', show: false, won: 0, handName: '' });
     this.dealer = this.next(this.dealer, s => !s.out);
     this.deck = Cards.newDeck(); this.board = []; this.winners = []; this.highlight = []; this.raises = 0;
@@ -115,7 +116,7 @@ class PokerGame {
     const s = this.seats[this.toAct];
     if (!s || !s.isAI) return;
     let d;
-    try { d = AI.decide(this.aiInfo(this.toAct), s.level || 2); } catch (e) { console.error(e); d = { a: 'call' }; }
+    try { d = AI.decide(this.aiInfo(this.toAct), s.drunk > 0 ? 1 : (s.level || 2)); } catch (e) { console.error(e); d = { a: 'call' }; }
     if (d.a === 'check' && s.bet < this.currentBet) d = { a: 'call' };
     if (d.a === 'call' && s.bet >= this.currentBet) d = { a: 'check' };
     this.act(s.id, d);
@@ -296,6 +297,7 @@ class PokerGame {
     if (this.phase === 'betting' && this.seats[this.toAct] === s) { this.clear(this.turnTimer); this.prompt(); }
   }
 
+  makeDrunk(id, hands) { const s = this.seats.find(x => x.id === id); if (s) s.drunk = Math.max(s.drunk || 0, hands); }
   restoreHuman(oldId, newId, name) {
     const s = this.seats.find(x => x.id === oldId);
     if (!s) return;
