@@ -211,7 +211,7 @@ select option { background: #2a1650; }
 .confetti { position: fixed; top: -12px; width: 10px; height: 14px; z-index: 90; animation: fall linear forwards; pointer-events: none; }
 
 /* Banqueroute */
-.bk-overlay { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; background: #2a0010ee; animation: strobe .5s steps(2) 3, fadein .2s; transition: opacity .5s; }
+.bk-overlay { --bg: #2a0010ee; --flash: #ff2a2aee; position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; background: var(--bg); animation: strobe .5s steps(2) 3, fadein .2s; transition: opacity .5s; }
 .bk-overlay.out { opacity: 0; }
 .bk-rays { position: absolute; left: 50%; top: 50%; width: 220vmax; height: 220vmax; transform: translate(-50%, -50%); background: repeating-conic-gradient(#ffcc3322 0 10deg, transparent 10deg 20deg); animation: spin 8s linear infinite; }
 .bk-title { position: relative; font-family: var(--title); font-size: clamp(2.6rem, 10vw, 7rem); color: var(--gold); text-shadow: 5px 5px 0 #c1121f, 10px 10px 0 #000; white-space: nowrap; animation: slam .6s cubic-bezier(.3, 1.6, .5, 1) backwards, shake .4s .6s 3; }
@@ -252,7 +252,7 @@ select option { background: #2a1650; }
 @keyframes slam { 0% { transform: scale(4) rotate(-20deg); opacity: 0; } 100% { transform: scale(1) rotate(-4deg); } }
 @keyframes shake { 0%, 100% { translate: 0 0; } 25% { translate: -12px 6px; } 75% { translate: 12px -6px; } }
 @keyframes letter { from { transform: translateY(0) rotate(-6deg); } to { transform: translateY(-14px) rotate(6deg); } }
-@keyframes strobe { 50% { background: #ff2a2aee; } }
+@keyframes strobe { 50% { background: var(--flash); } }
 @keyframes fadein { from { opacity: 0; } }
 @keyframes dropin { from { transform: translate(-50%, -500px); } }
 .bk-wallet { --x: 0; } @keyframes dropinw { from { transform: translateY(-400px); } }
@@ -271,3 +271,123 @@ select option { background: #2a1650; }
   .raise input { width: 140px; }
   .emotes button { font-size: 1.1rem; }
 }
+
+/* ===== Scènes d'élimination supplémentaires ===== */
+@keyframes spinr { to { transform: rotate(360deg); } }
+@keyframes appear { to { opacity: 1; } }
+
+/* Strike (bowling) */
+.bk-strike { --bg: #10104aee; --flash: #3d2bffee; }
+.bk-strike .bk-title { color: #fff; text-shadow: 5px 5px 0 #3d8bff, 10px 10px 0 #000; animation: slam .6s 1.25s cubic-bezier(.3, 1.6, .5, 1) backwards, shake .4s 1.85s 3; }
+.st-lane { position: absolute; left: 50%; bottom: -10px; width: 360px; height: 130px; transform: translateX(-50%) perspective(300px) rotateX(55deg); background: repeating-linear-gradient(90deg, #d9a35b 0 20px, #c48d45 20px 22px); border-radius: 6px; }
+.st-pin { position: absolute; left: 50%; bottom: calc(40px + var(--y)); width: 26px; height: 70px; margin-left: calc(var(--x) - 13px); z-index: var(--z);
+  border-radius: 50% 50% 40% 40% / 60% 60% 35% 35%; background: linear-gradient(#fff 0 28%, #e11 28% 34%, #fff 34% 42%, #e11 42% 48%, #fff 48%);
+  box-shadow: inset -5px 0 6px #0003; animation: pinfly 1.4s 1.2s cubic-bezier(.2, .7, .4, 1) forwards; }
+@keyframes pinfly { to { transform: translate(var(--tx), var(--ty)) rotate(var(--r)); opacity: 0; } }
+.st-hero { position: absolute; left: 50%; bottom: 20px; width: 150px; height: 180px; margin-left: -75px; z-index: 20; animation: herofly 1.6s 1.2s cubic-bezier(.2, .7, .4, 1) forwards; }
+.st-hero .bk-av { width: 150px; animation: none; }
+@keyframes herofly { to { transform: translate(280px, -430px) rotate(720deg) scale(.6); } }
+.st-ball { position: absolute; left: -140px; bottom: 10px; width: 110px; height: 110px; border-radius: 50%; z-index: 30; border: 7px dashed #fff;
+  background: radial-gradient(circle, #fff 0 20%, var(--red) 21% 58%, #fff 59% 64%, var(--red) 65%); animation: ballroll 1.6s ease-in forwards; }
+@keyframes ballroll { 75% { left: calc(50% - 55px); transform: rotate(720deg); } 100% { left: 115%; transform: rotate(1100deg); } }
+.st-bolt { position: absolute; top: -40px; font-size: 4.5rem; opacity: 0; animation: bolt .25s 1.3s steps(2) 6; }
+.st-bolt.l { left: 4%; } .st-bolt.r { right: 4%; transform: scaleX(-1); }
+@keyframes bolt { 50% { opacity: 1; } }
+
+/* Enclume */
+.bk-anvil { --bg: #2b2010ee; --flash: #ff9f1cee; }
+.an-hero { position: absolute; left: 50%; bottom: 20px; width: 190px; height: 200px; margin-left: -95px; transform-origin: 50% 100%; animation: squash .12s 1.2s ease-out forwards; }
+.an-hero .bk-av { animation: none; }
+@keyframes squash { to { transform: scale(1.5, .22); } }
+.an-anvil { position: absolute; left: 50%; bottom: 58px; width: 200px; height: 90px; margin-left: -100px; z-index: 5; display: flex; justify-content: center; padding-top: 6px;
+  background: linear-gradient(#6b6b78, #2e2e36); clip-path: polygon(0 0, 100% 0, 100% 28%, 78% 45%, 72% 100%, 28% 100%, 22% 45%, 0 28%);
+  color: #fff; font-family: var(--title); text-align: center; line-height: 1; font-size: 1.2rem; animation: anvilfall 1.25s cubic-bezier(.55, 0, 1, .45) backwards, anvilbounce .3s 1.25s; }
+.an-anvil small { font-size: .75rem; color: var(--gold); }
+@keyframes anvilfall { from { transform: translateY(-750px); } }
+@keyframes anvilbounce { 50% { transform: translateY(-16px); } }
+.an-dust i { position: absolute; left: 50%; bottom: 20px; width: 44px; height: 44px; margin-left: -22px; border-radius: 50%; background: #d8c8a8; opacity: 0; animation: dust .8s 1.25s ease-out forwards; }
+@keyframes dust { 0% { opacity: .9; transform: translate(0, 0) scale(.5); } 100% { opacity: 0; transform: translate(var(--dx), -40px) scale(1.9); } }
+.an-stars { position: absolute; left: 50%; bottom: 165px; width: 0; height: 0; opacity: 0; animation: appear .01s 1.4s forwards, spinr 1s 1.4s linear infinite; }
+.an-stars span { position: absolute; font-size: 1.8rem; margin: -15px; transform: rotate(var(--a)) translateX(80px); }
+
+/* Vautour */
+.bk-vulture { --bg: #3a2a0aee; --flash: #a0522dee; }
+.vu-hero { position: absolute; left: 50%; bottom: 20px; width: 190px; height: 200px; margin-left: -95px; animation: carried 1.4s 2.05s ease-in forwards; }
+.vu-hero .bk-av { animation: wobble .5s ease-in-out infinite; }
+@keyframes carried { to { transform: translate(-760px, -540px) rotate(-25deg); } }
+.vu-bird { position: absolute; left: 50%; bottom: 165px; margin-left: -55px; font-size: 6.5rem; z-index: 3; transform: translate(520px, -360px); animation: swoop 3.2s .3s forwards; }
+@keyframes swoop { 0% { transform: translate(520px, -360px); } 40% { transform: translate(0, 0); } 55% { transform: translate(0, -10px); } 100% { transform: translate(-760px, -550px); } }
+.vu-feather { position: absolute; top: 10px; font-size: 1.8rem; opacity: 0; animation: feather 2s ease-in-out forwards; }
+@keyframes feather { 0% { opacity: 1; transform: translate(0, 0); } 25% { transform: translate(30px, 60px) rotate(40deg); } 50% { transform: translate(-30px, 120px) rotate(-30deg); } 75% { transform: translate(25px, 180px) rotate(30deg); } 100% { opacity: 0; transform: translate(-10px, 240px); } }
+
+/* Égout */
+.bk-drain { --bg: #062a4aee; --flash: #0e6fb8ee; }
+.dr-swirl { position: absolute; left: 50%; top: 50%; width: 300px; height: 300px; margin: -150px 0 0 -150px; border-radius: 50%;
+  background: repeating-conic-gradient(#2d8de0 0 12deg, #0b3d78 12deg 24deg); animation: swirlin .6s backwards, spinr 1.1s linear infinite; }
+.dr-swirl::after { content: ''; position: absolute; inset: 38%; border-radius: 50%; background: #000; box-shadow: 0 0 30px 18px #000; }
+@keyframes swirlin { from { scale: 0; } }
+.dr-hero { position: absolute; left: 50%; top: 50%; width: 170px; height: 180px; margin: -95px 0 0 -85px; animation: flushed 2.4s 1s cubic-bezier(.5, 0, .9, .6) forwards; }
+.dr-hero .bk-av { width: 170px; animation: none; }
+@keyframes flushed { to { transform: rotate(1440deg) scale(0); } }
+.dr-chip { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px; border-radius: 50%; background: var(--gold); border: 5px dashed #fff;
+  transform: rotate(var(--a)) translateX(170px); animation: orbit 2.2s ease-in forwards; }
+@keyframes orbit { from { transform: rotate(var(--a)) translateX(170px) scale(1); } to { transform: rotate(calc(var(--a) + 1080deg)) translateX(0) scale(0); } }
+
+/* Siège éjectable */
+.bk-rocket { --bg: #0a0a2aee; --flash: #ff6a00ee; }
+.ro-count { position: absolute; left: 50%; top: 0; font-family: var(--title); font-size: 4rem; color: #fff; }
+.ro-count span { position: absolute; left: 0; opacity: 0; transform: translateX(-50%); animation: countdown .4s forwards; }
+.ro-count span:nth-child(1) { animation-delay: .1s; } .ro-count span:nth-child(2) { animation-delay: .5s; } .ro-count span:nth-child(3) { animation-delay: .9s; }
+@keyframes countdown { 0% { opacity: 0; transform: translateX(-50%) scale(2.2); } 30% { opacity: 1; transform: translateX(-50%) scale(1); } 100% { opacity: 0; transform: translateX(-50%) scale(1); } }
+.ro-hero { position: absolute; left: 50%; bottom: 20px; width: 170px; height: 220px; margin-left: -85px; animation: rumble .08s linear 15, launch 1.4s 1.3s cubic-bezier(.6, 0, .9, .4) forwards; }
+.ro-hero .bk-av { width: 170px; animation: none; }
+@keyframes rumble { 50% { translate: 3px -2px; } }
+@keyframes launch { to { transform: translateY(-1100px); } }
+.ro-chair { position: absolute; left: 12px; right: 12px; bottom: 0; height: 52px; background: linear-gradient(#555, #222); border-radius: 12px 12px 4px 4px; border: 3px solid #111; }
+.ro-chair::before { content: '⚠ EJECT'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--gold); font-weight: 800; font-size: .85rem; letter-spacing: 1px; }
+.ro-chair .flame { position: absolute; left: 50%; top: 100%; width: 64px; height: 0; margin-left: -32px; border-radius: 0 0 50% 50%;
+  background: radial-gradient(ellipse at top, #fff 0, #ffd23f 25%, #ff6a00 55%, transparent 72%); animation: flame .3s 1.1s forwards; }
+@keyframes flame { to { height: 150px; } }
+.ro-smoke i { position: absolute; left: 50%; bottom: 0; width: 70px; height: 70px; margin-left: -35px; border-radius: 50%; background: #ddd; opacity: 0; animation: smoke 1.6s ease-out forwards; }
+@keyframes smoke { 0% { opacity: .95; transform: translate(0, 0) scale(.4); } 100% { opacity: 0; transform: translate(var(--dx), -30px) scale(2.6); } }
+.ro-star { position: absolute; left: 50%; top: -70px; margin-left: -24px; font-size: 3rem; opacity: 0; animation: twinkle .8s 3s forwards; }
+@keyframes twinkle { 0% { opacity: 0; transform: scale(0); } 50% { opacity: 1; transform: scale(1.7) rotate(90deg); } 100% { opacity: 1; transform: scale(1) rotate(180deg); } }
+
+/* Seul au monde (pluie) */
+.bk-rain { --bg: #1d2533f2; animation: fadein .4s; }
+.bk-rain .bk-rays { display: none; }
+.bk-rain .bk-title { color: #a9b8d0; text-shadow: 4px 4px 0 #000; animation: sadtitle 1s backwards; }
+.bk-rain .bk-title span { animation: droop 2s ease-in-out infinite alternate; }
+@keyframes sadtitle { from { opacity: 0; transform: translateY(-30px); } }
+@keyframes droop { to { transform: translateY(10px) rotate(4deg); } }
+.ra-cloud { position: absolute; left: 50%; top: -30px; width: 240px; margin-left: -120px; font-size: 7rem; text-align: center; line-height: 1; filter: grayscale(1) brightness(.8); animation: cloudin 1s backwards; }
+.ra-cloud i { position: absolute; top: 90px; width: 2px; height: 22px; background: #8fb4ff; animation: raindrop .6s linear infinite; }
+@keyframes raindrop { from { transform: translateY(0); opacity: 1; } to { transform: translateY(150px); opacity: .2; } }
+@keyframes cloudin { from { transform: translateX(-500px); } }
+.ra-hero { position: absolute; left: 50%; bottom: 10px; width: 170px; height: 180px; margin-left: -85px; }
+.ra-hero .bk-av { width: 170px; animation: shiver .15s linear infinite; }
+@keyframes shiver { 50% { transform: translateX(2px); } }
+.ra-sign { position: absolute; left: calc(50% + 90px); bottom: 20px; background: #c9a36b; color: #3b2a14; font-weight: 800; padding: 10px 12px; border-radius: 4px; transform: rotate(8deg); box-shadow: 3px 3px 0 #0006; animation: pop .4s 1s backwards; text-align: center; }
+.ra-can { position: absolute; left: calc(50% - 150px); bottom: 15px; font-size: 2.6rem; animation: pop .4s 1.4s backwards; }
+
+/* Game over (arcade) */
+.bk-gameover { --bg: #000; animation: none; }
+.bk-gameover .bk-rays { left: 0; top: 0; width: 100%; height: 100%; transform: none; animation: none; background: repeating-linear-gradient(#ffffff0c 0 2px, transparent 2px 4px); }
+.bk-gameover .bk-title { font-family: ui-monospace, Menlo, monospace; font-weight: 900; color: #ff3b3b; text-shadow: 4px 4px 0 #7a0000; letter-spacing: 6px; animation: blink8 .5s steps(1) 4; }
+.bk-gameover .bk-title span { animation: none; }
+@keyframes blink8 { 50% { opacity: 0; } }
+.bk-gameover .bk-name, .bk-gameover .bk-joke { font-family: ui-monospace, Menlo, monospace; }
+.bk-gameover .bk-stage { overflow: hidden; }
+.go-hero { position: absolute; left: 50%; bottom: 40px; width: 150px; height: 160px; margin-left: -75px; z-index: 1; animation: trapfall 1s 1.45s cubic-bezier(.5, 0, 1, .5) forwards; }
+.go-hero .bk-av { width: 150px; animation: none; filter: contrast(1.25) saturate(1.4); }
+@keyframes trapfall { to { transform: translateY(420px) rotate(25deg); } }
+.go-floor { position: absolute; left: 0; right: 0; bottom: 0; height: 40px; z-index: 2; background: repeating-linear-gradient(90deg, #3d8bff 0 30px, #1a4fb0 30px 32px); }
+.go-floor::before { content: ''; position: absolute; left: calc(50% - 80px); width: 160px; height: 100%; background: #000; }
+.go-floor .door { position: absolute; top: 0; width: 80px; height: 12px; background: #ffcc33; }
+.go-floor .door.l { left: calc(50% - 80px); transform-origin: left center; animation: doorL .3s 1.2s forwards; }
+.go-floor .door.r { left: 50%; transform-origin: right center; animation: doorR .3s 1.2s forwards; }
+@keyframes doorL { to { transform: rotate(80deg); } }
+@keyframes doorR { to { transform: rotate(-80deg); } }
+.go-hud { position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; color: #fff; font: 900 .9rem ui-monospace, Menlo, monospace; }
+.go-coin { position: absolute; left: 50%; top: 38%; transform: translateX(-50%); color: #ffcc33; font: 900 1.4rem ui-monospace, Menlo, monospace; opacity: 0; animation: coin 1s 2.3s steps(1) infinite; }
+@keyframes coin { 0% { opacity: 1; } 50% { opacity: 0; } }

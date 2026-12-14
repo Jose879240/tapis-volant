@@ -188,9 +188,10 @@ function renderLobby() {
           <select id="aiLevel">${AI.LEVELS.map(l => `<option value="${l.id}" ${l.id === 2 ? 'selected' : ''}>${l.emoji} ${l.name} — ${l.desc}</option>`).join('')}</select>
           <button class="btn blue" data-act="addAI" ${r.players.length >= 8 ? 'disabled' : ''}>🤖 Ajouter une IA</button>
         </div>
+        <button class="btn" data-act="previewBk">🎬 Aperçu d\'une élimination</button>
         <button class="btn gold big" data-act="startVote" ${enough ? '' : 'disabled'}>🗳️ Lancer le vote du jeu</button>
         ${enough ? '' : '<p class="small">Il faut au moins 3 joueurs : ajoute des IA pour compléter.</p>'}
-      </div>` : '<div class="host-ctl"><p class="wait">⏳ En attente du lancement par l\'hôte…</p></div>'}
+      </div>` : '<div class="host-ctl"><p class="wait">⏳ En attente du lancement par l\'hôte…</p><button class="btn" data-act="previewBk">🎬 Aperçu d\'une élimination</button></div>'}
     </div>`;
 }
 
@@ -463,6 +464,7 @@ document.addEventListener('click', e => {
     case 'hit': play({ a: 'hit' }); break;
     case 'stand': play({ a: 'stand' }); break;
     case 'double': play({ a: 'double' }); break;
+    case 'previewBk': FX.bankrupt({ name: App.me.name, avatar: App.me.avatar }); break;
     case 'emote': App.send({ t: 'emote', e: b.dataset.e }); break;
   }
 });

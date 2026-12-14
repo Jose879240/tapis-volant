@@ -170,5 +170,9 @@ class HostRoom {
       for (const p of this.humans()) this.sendTo(p.id, { t: 'sync', room, game: this.game ? this.game.view(p.id) : null });
     });
   }
-  event(ev) { for (const p of this.humans()) this.sendTo(p.id, { t: 'event', ev }); }
+  event(ev) {
+    // scène d'élimination tirée au hasard, chances égales, identique pour tous les joueurs
+    if (ev.type === 'bankrupt' && !ev.scene) ev.scene = FX.SCENES[Math.floor(Math.random() * FX.SCENES.length)];
+    for (const p of this.humans()) this.sendTo(p.id, { t: 'event', ev });
+  }
 }
