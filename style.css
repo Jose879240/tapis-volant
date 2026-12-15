@@ -664,3 +664,10 @@ body.drunk-4 #game .table-wrap { filter: blur(3.2px); }
 .cbubble.blackjack::after { left: auto; right: 40%; top: auto; bottom: -8px; margin: 0; border: 8px solid transparent; border-bottom: 0; border-top-color: #fff; }
 .croupier { top: 29%; width: clamp(40px, 6.5vmin, 66px); }
 .cbubble { top: 28%; left: calc(50% + clamp(26px, 4vmin, 40px)); }
+/* bille de roulette */
+.ball-orbit { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.ball { position: absolute; left: 50%; top: 50%; width: calc(var(--wr) * .1); height: calc(var(--wr) * .1); border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #d8d8d8 55%, #888); box-shadow: 0 2px 4px #0009; transform: translate(-50%, calc(var(--wr) * -0.70)); margin-top: calc(var(--wr) * -0.05); }
+/* Ball Dropper */
+.m-dropper.mcard { background: linear-gradient(160deg, #1b1464, #6a00a8); border-color: #00e5ff; }
+.dropper { max-width: 680px; margin: 0 auto; }
+#dropCv { display: block; margin: 0 auto; background: radial-gradient(circle at 50% 20%, #3a1a6a, #12062a); border: 3px solid #00e5ff; border-radius: 18px; box-shadow: 0 0 24px #00e5ff55, inset 0 0 30px #000; }

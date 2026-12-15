@@ -14,7 +14,7 @@ const Games = (() => {
   const REDS = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
   const color = n => n === 0 ? 'green' : REDS.has(n) ? 'red' : 'black';
   const SEG = 360 / 37;
-  let bets = {}, lastBets = null, rot = 0, history = [];
+  let bets = {}, lastBets = null, rot = 0, history = [], spinning = false;
   // ce que rapporte chaque case (mise comprise) pour un numéro sorti
   function pays(key, n) {
     if (key[0] === 'n') return +key.slice(1) === n ? 36 : 0;
@@ -37,6 +37,7 @@ const Games = (() => {
     const nums = ORDER.map((n, i) => `<span style="transform:rotate(${i * SEG + SEG / 2}deg) translateY(calc(var(--wr) * -0.86))">${n}</span>`).join('');
     return `<div class="wheel-box"><div class="pointer">▼</div>
       <div class="wheel" id="wheel" style="background:conic-gradient(${grad});transform:rotate(${rot}deg)">${nums}<div class="hub"></div></div>
+      <div class="ball-orbit" id="ballOrbit"><i class="ball ${spinning || history.length ? '' : 'hidden'}"></i></div>
       <div class="ball-res" id="ballRes"></div></div>`;
   }
   function cell(key, label, cls = '') {
@@ -91,12 +92,27 @@ const Games = (() => {
     const n = ORDER[Math.floor(Math.random() * 37)];
     const idx = ORDER.indexOf(n);
     const target = (360 - (idx * SEG + SEG / 2)) % 360;
+    const from = rot;
     rot += 360 * 6 + ((target - (rot % 360)) + 360) % 360;
-    renderRoulette();
+    spinning = true;
+    renderRoulette();             // la roue est redessinée à son ancien angle…
     const w = $('#wheel');
-    void w.offsetWidth;
-    w.style.transition = 'transform 5s cubic-bezier(.15,.6,.2,1)';
-    w.style.transform = `rotate(${rot}deg)`;
+    const ease = 'cubic-bezier(.12,.6,.18,1)';
+    // …puis tourne jusqu'au nouvel angle (Web Animations : fiable même juste après un redessin)
+    w.animate([{ transform: `rotate(${from}deg)` }, { transform: `rotate(${rot}deg)` }], { duration: 5000, easing: ease, fill: 'forwards' });
+    // la bille part dans l'autre sens sur le rebord, ralentit puis tombe dans la case gagnante (en haut, sous le pointeur)
+    const orbit = $('#ballOrbit'), ball = orbit.querySelector('.ball');
+    orbit.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(-2880deg)' }], { duration: 5000, easing: ease, fill: 'forwards' });
+    ball.animate([
+      { transform: 'translate(-50%, calc(var(--wr) * -0.97))', offset: 0 },
+      { transform: 'translate(-50%, calc(var(--wr) * -0.97))', offset: 0.62 },
+      { transform: 'translate(-50%, calc(var(--wr) * -0.80))', offset: 0.74 },
+      { transform: 'translate(-50%, calc(var(--wr) * -0.90))', offset: 0.8 },
+      { transform: 'translate(-50%, calc(var(--wr) * -0.70))', offset: 0.88 },
+      { transform: 'translate(-50%, calc(var(--wr) * -0.76))', offset: 0.93 },
+      { transform: 'translate(-50%, calc(var(--wr) * -0.70))', offset: 1 },
+    ], { duration: 5000, fill: 'forwards' });
+    setTimeout(() => FX.play('chip'), 3700); setTimeout(() => FX.play('chip'), 4300);
     FX.play('vote');
     const tick = setInterval(() => FX.play('reel'), 260);
     setTimeout(() => {
@@ -105,7 +121,7 @@ const Games = (() => {
       for (const [k, v] of Object.entries(bets)) win += v * pays(k, n);
       const staked = total();
       history = [n, ...history].slice(0, 14);
-      bets = {}; busy = false;
+      bets = {}; busy = false; spinning = false;
       if (win) Wallet.add(win);
       renderRoulette();
       const res = $('#ballRes');

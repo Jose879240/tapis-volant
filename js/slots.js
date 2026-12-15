@@ -99,6 +99,10 @@ const Slots = (() => {
           <div class="mc-city">Table de jeu</div><div class="mc-name">Roulette</div>
           <div class="mc-syms">🎡 🔴 ⚫ 🟢</div><div class="mc-tag">Européenne, un seul zéro · plein payé 35 contre 1</div><div class="mc-play">Jouer ▶</div>
         </button>
+        <button class="mcard m-dropper" data-drop="open">
+          <div class="mc-city">Arcade</div><div class="mc-name">Ball Dropper</div>
+          <div class="mc-syms">🔻 ⚪ ⚪ 💥</div><div class="mc-tag">La bille rebondit sur 12 rangées de picots · jusqu'à ×170</div><div class="mc-play">Jouer ▶</div>
+        </button>
         <button class="mcard m-pigs" data-game="pigs">
           <div class="mc-city">Hippodrome</div><div class="mc-name">Courses de cochons</div>
           <div class="mc-syms">🐖 🏁 🍎 🥇</div><div class="mc-tag">6 cochons · paris gagnant ou placé · cotes en direct</div><div class="mc-play">Parier ▶</div>
