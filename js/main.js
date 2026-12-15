@@ -191,7 +191,7 @@ function renderLobby() {
         ${opt('sb', [[5, '5 / 10'], [10, '10 / 20'], [25, '25 / 50'], [50, '50 / 100'], [100, '100 / 200']], '♠️ Blindes (poker)')}
         ${opt('blindEvery', [[0, 'Jamais'], [5, 'Toutes les 5 mains'], [10, 'Toutes les 10 mains'], [15, 'Toutes les 15 mains'], [20, 'Toutes les 20 mains']], '⬆️ Hausse des blindes')}
         ${opt('turnTime', [[15, '15 s'], [30, '30 s'], [45, '45 s'], [60, '60 s']], '⏱️ Temps de parole')}
-        ${opt('bjRounds', [[5, '5'], [10, '10'], [15, '15'], [20, '20'], [30, '30']], '🂡 Manches (blackjack)')}
+        ${opt('bjRounds', [[5, '5'], [10, '10'], [15, '15'], [20, '20'], [30, '30']], '🂡 Manches (blackjack, baccara, craps)')}
         ${opt('minBet', [[5, '5'], [10, '10'], [25, '25'], [50, '50'], [100, '100']], '🂡 Mise minimum')}
       </div>
       ${host ? `
@@ -208,6 +208,12 @@ function renderLobby() {
 }
 
 /* ---------- Vote ---------- */
+const VOTE_GAMES = [
+  ['poker', '🃏', 'Poker', 'Texas Hold\'em — le dernier debout gagne'],
+  ['blackjack', '🂡', 'Blackjack', 'Tous contre la banque — {n} manches'],
+  ['baccarat', '🎴', 'Baccara', 'Joueur, Banque ou Égalité ? — {n} manches'],
+  ['craps', '🎲', 'Craps', 'Chacun lance les dés à son tour — {n} manches'],
+];
 function renderVote() {
   const r = App.room;
   const myVote = App.myVote;
@@ -217,13 +223,10 @@ function renderVote() {
     <h2>À quoi on joue ? 🗳️</h2>
     <p class="small">Chaque humain vote. Égalité = tirage au sort !</p>
     ${r.phase === 'vote' ? `<div class="vbar"><i style="animation-duration:${left}ms"></i></div>` : ''}
-    <div class="vote-cards">
-      <button class="vcard poker ${myVote === 'poker' ? 'sel' : ''}" data-act="vote" data-g="poker" ${r.phase !== 'vote' ? 'disabled' : ''}>
-        <div class="vic">🃏</div><div class="vt">Poker</div><div class="vs">Texas Hold'em — le dernier debout gagne</div><div class="vc">${r.counts.poker} vote(s)</div>
-      </button>
-      <button class="vcard bj ${myVote === 'blackjack' ? 'sel' : ''}" data-act="vote" data-g="blackjack" ${r.phase !== 'vote' ? 'disabled' : ''}>
-        <div class="vic">🂡</div><div class="vt">Blackjack</div><div class="vs">Tous contre la banque — ${r.settings.bjRounds} manches</div><div class="vc">${r.counts.blackjack} vote(s)</div>
-      </button>
+    <div class="vote-cards four">
+      ${VOTE_GAMES.map(([id, ic, name, sub]) => `<button class="vcard ${id} ${myVote === id ? 'sel' : ''}" data-act="vote" data-g="${id}" ${r.phase !== 'vote' ? 'disabled' : ''}>
+        <div class="vic">${ic}</div><div class="vt">${name}</div><div class="vs">${sub.replace('{n}', r.settings.bjRounds)}</div><div class="vc">${r.counts[id] || 0} vote(s)</div>
+      </button>`).join('')}
     </div>
     <div class="voters">${humans.map(p => `<div class="voter ${r.voted.includes(p.id) ? 'ok' : ''}">${Avatars.html(p.avatar, r.voted.includes(p.id) ? 'happy' : 'normal')}<span>${esc(p.name)}</span></div>`).join('')}</div>
     ${App.isHost && r.phase === 'vote' ? '<button class="btn" data-act="endVote">⏩ Clore le vote</button>' : ''}`;
@@ -235,10 +238,10 @@ function voteAnimation(ev) {
   el.innerHTML = `<div class="small">${ev.tie ? 'Égalité ! Tirage au sort…' : 'Le peuple a parlé…'}</div><div class="slot"><span>🃏 POKER</span></div>`;
   document.body.appendChild(el);
   const span = el.querySelector('.slot span');
-  const names = { poker: '🃏 POKER', blackjack: '🂡 BLACKJACK' };
+  const names = Object.fromEntries(VOTE_GAMES.map(([id, ic, n]) => [id, ic + ' ' + n.toUpperCase()])), order = VOTE_GAMES.map(v => v[0]);
   let i = 0, delay = 60;
   const spin = () => {
-    i++; span.textContent = i % 2 ? names.blackjack : names.poker;
+    i++; span.textContent = names[order[i % order.length]];
     if (delay < 380) { delay *= 1.18; setTimeout(spin, delay); }
     else { span.textContent = names[ev.result]; el.classList.add('done'); FX.confetti(80); }
   };
@@ -260,11 +263,20 @@ function timerHTML(g) {
   if (!left) return '';
   return `<div class="timer"><i style="animation-duration:${g.turnTotal}ms;animation-delay:-${Math.max(0, g.turnTotal - left)}ms"></i></div>`;
 }
-function seatAngle(i, n, myIdx, type) {
-  if (type === 'poker') return Math.PI / 2 + ((i - myIdx + n) % n) * 2 * Math.PI / n;
-  if (n === 1) return Math.PI / 2;
-  const span = Math.min(220, 45 * n) * Math.PI / 180;
-  return Math.PI / 2 + span / 2 - i * span / (n - 1);
+/* rond central du croupier : au centre de la table ronde, au milieu du bord plat de la table en arc */
+const pitAt = arc => ({ x: 50, y: arc ? 15 : 50 });
+function seatXY(i, n, myIdx, type) {
+  if (n < 4) {   // table en arc de cercle : les sièges suivent l'arc, face au croupier
+    const slot = type === 'poker' ? (i - myIdx + Math.floor(n / 2) + n) % n : i;
+    const angs = n === 1 ? [90] : n === 2 ? [125, 55] : [152, 90, 28];
+    const a = angs[slot] * Math.PI / 180;
+    return { x: 50 + 40 * Math.cos(a), y: 14 + 74 * Math.sin(a) };
+  }
+  let a;
+  if (type === 'poker') a = Math.PI / 2 + ((i - myIdx + n) % n) * 2 * Math.PI / n;
+  else { const span = Math.min(260, 45 * n) * Math.PI / 180; a = Math.PI / 2 + span / 2 - i * span / (n - 1); }
+  const R = type === 'poker' ? 46 : 44;
+  return { x: 50 + R * Math.cos(a), y: 50 + R * Math.sin(a) };
 }
 function levelTag(s) { return s.isAI && s.level ? `<span class="lvl" title="IA ${AI.LEVELS[s.level - 1].name}">${AI.LEVELS[s.level - 1].emoji}</span>` : ''; }
 
@@ -275,27 +287,26 @@ function renderGame() {
   $('#topCode').textContent = r.code;
   $('#topInfo').textContent = g.type === 'poker'
     ? `Poker · Main n°${g.hand} · Blindes ${fmt(g.sb)}/${fmt(g.bb)}`
-    : `Blackjack · Manche ${g.round}/${g.rounds} · Mise min ${g.minBet}`;
+    : `${{ blackjack: 'Blackjack', baccarat: 'Baccara', craps: 'Craps' }[g.type]} · Manche ${g.round}/${g.rounds} · Mise min ${g.minBet}`;
   $('#btnEnd').classList.toggle('hidden', !App.isHost || g.phase === 'over');
   $('#mute').textContent = FX.isMuted() ? '🔇' : '🔊';
   const table = $('#table');
-  table.className = 'table ' + g.type;
   const myIdx = Math.max(0, g.seats.findIndex(s => s.id === App.me.id));
-  const n = g.seats.length;
-  let html = '';
+  const n = g.seats.length, arc = n < 4, pit = pitAt(arc);
+  table.className = 'table ' + g.type + (arc ? ' arc' : '');
+  let html = '<div class="pit"></div>';
   App.seatPos = {};
   g.seats.forEach((s, i) => {
-    const a = seatAngle(i, n, myIdx, g.type);
-    const R = g.type === 'poker' ? 46 : 44;
-    const x = 50 + R * Math.cos(a), y = 50 + R * Math.sin(a);
+    const { x, y } = seatXY(i, n, myIdx, g.type);
     App.seatPos[s.id] = { x, y };
     html += g.type === 'poker' ? pokerSeat(s, g, x, y) : bjSeat(s, g, x, y);
-    if (s.bet > 0) {
-      const br = g.type === "poker" ? 25 : 27;
-      html += `<div class="bet" style="left:${50 + br * Math.cos(a)}%;top:${50 + br * Math.sin(a)}%"><span class="chipico"></span>${fmt(s.bet)}</div>`;
+    const stake = s.stake || s.bet;
+    if (stake > 0) {
+      const k = arc ? 0.24 : g.type === "poker" ? 0.42 : 0.36;   // jetons posés entre le joueur et le croupier
+      html += `<div class="bet" style="left:${x + (pit.x - x) * k}%;top:${y + (pit.y - y) * k}%"><span class="chipico"></span>${fmt(stake)}</div>`;
     }
   });
-  html += g.type === 'poker' ? pokerCenter(g) : bjCenter(g);
+  html += { poker: pokerCenter, blackjack: bjCenter, baccarat: bacCenter, craps: crapsCenter }[g.type](g);
   $('#tableContent').innerHTML = html;
   renderActions(g);
   renderOver(g);
@@ -322,11 +333,8 @@ function pokerSeat(s, g, x, y) {
 function pokerCenter(g) {
   const slots = Array.from({ length: 5 }, (_, i) => g.board[i] !== undefined ? cardHTML(g.board[i], `b${g.hand}-${i}`, hlCls(g, g.board[i], true)) : '<div class="card slot"></div>').join('');
   const totalPot = g.pot + g.seats.reduce((a, s) => a + s.bet, 0);
-  return `<div class="center">
-    <div class="board">${slots}</div>
-    <div class="pot">Pot : <span class="chipico"></span>${fmt(totalPot)}</div>
-    <div class="msg">${esc(g.message)}</div>
-  </div>`;
+  return `<div class="zt"><div class="board">${slots}</div></div>
+    <div class="zb"><div class="pot">Pot : <span class="chipico"></span>${fmt(totalPot)}</div><div class="msg">${esc(g.message)}</div></div>`;
 }
 function bjSeat(s, g, x, y) {
   const mood = s.out ? 'sad' : g.phase === 'results' && s.bet ? (s.delta > 0 ? 'happy' : s.delta < 0 ? 'sad' : 'normal') : 'normal';
@@ -336,20 +344,35 @@ function bjSeat(s, g, x, y) {
   return `<div class="${cls}" data-id="${s.id}" style="left:${x}%;top:${y}%">
     <div class="hole bj">${s.cards.map((c, ci) => cardHTML(c, `j${g.round}-${s.id}-${ci}`, 'sm')).join('')}
       ${s.cards.length ? `<span class="total ${s.total > 21 ? 'bust' : ''}">${s.soft ? s.total - 10 + '/' : ''}${s.total}</span>` : ''}</div>
-    <div class="av-wrap">${Shop.seatTag(s.id)}${Avatars.html(s.avatar, mood)}${turn || (g.phase === 'betting' && !s.ready && !s.out) ? timerHTML(g) : ''}</div>
+    ${s.split ? `<div class="hole bj split">${s.split.cards.map((c, ci) => cardHTML(c, `js${g.round}-${s.id}-${ci}`, 'sm')).join('')}<span class="total ${s.split.total > 21 ? 'bust' : ''}">${s.split.total}</span></div>` : ''}
+    <div class="av-wrap">${Shop.seatTag(s.id)}${Avatars.html(s.avatar, mood)}${g.shooter === s.id && !s.out ? '<div class="dbtn shooter" title="Lanceur">🎲</div>' : ''}${turn || (g.phase === 'betting' && !s.ready && !s.out) || (g.phase === 'insurance' && s.bet && !s.insDecided) ? timerHTML(g) : ''}</div>
     <div class="plate">${levelTag(s)}<b>${esc(s.name)}</b><span>${s.out ? '💀 Ruiné' : '🪙 ' + fmt(s.chips)}</span></div>
     ${res ? `<div class="badge ${g.phase === 'results' && s.delta > 0 ? 'win' : g.phase === 'results' && s.delta < 0 ? 'lose' : ''}">${esc(res)}</div>` : ''}
   </div>`;
 }
 function bjCenter(g) {
-  const lost = g.seats.filter(s => s.bet && s.delta < 0).length, won = g.seats.filter(s => s.bet && s.delta > 0).length;
-  const mood = g.phase === 'results' ? (lost > won ? 'happy' : 'sad') : 'normal';
-  return `<div class="dealer-zone">
-      <div class="dealer-av croupier" data-act="croupier" title="Marcel, le croupier">${Avatars.html(Croupier.LOOK, mood)}<b>Marcel</b></div>
-      <div class="hole bj">${g.dealer.map((c, i) => cardHTML(c, `d${g.round}-${i}`)).join('')}
-      ${g.dealer.length ? `<span class="total ${g.dealerTotal > 21 ? 'bust' : ''}">${g.dealerTotal}</span>` : ''}</div>
-    </div>
-    <div class="center bjc"><div class="msg">${esc(g.message)}</div><div class="rules">Le croupier tire jusqu'à 16 et reste à 17 · Blackjack payé 3 pour 2</div></div>`;
+  return `<div class="zt"><div class="hole bj dealer">${g.dealer.map((c, i) => cardHTML(c, `d${g.round}-${i}`)).join('')}
+      ${g.dealer.length ? `<span class="total ${g.dealerTotal > 21 ? 'bust' : ''}">${g.dealerTotal}</span>` : '<span class="zlabel">La banque</span>'}</div></div>
+    <div class="zb"><div class="msg">${esc(g.message)}</div><div class="rules">Banque reste à 17 · Blackjack 3:2 · Assurance 2:1</div></div>`;
+}
+function bacCenter(g) {
+  const hand = (k, label, cards, tot) => `<div class="bh ${k} ${g.winner === k ? 'win' : ''}"><span>${label}</span>
+    <div class="hole bj">${cards.length ? cards.map((c, i) => cardHTML(c, `bc${g.round}-${k}-${i}`, 'sm')).join('') : '<div class="card sm slot"></div><div class="card sm slot"></div>'}</div>
+    <b>${cards.length ? tot : '–'}</b></div>`;
+  const road = g.history.slice().reverse().map(w => `<i class="rd ${w}">${w === 'player' ? 'J' : w === 'banker' ? 'B' : 'É'}</i>`).join('');
+  return `<div class="zt"><div class="bac">${hand('player', 'Joueur', g.pHand, g.pTotal)}${hand('banker', 'Banque', g.bHand, g.bTotal)}</div></div>
+    <div class="zb"><div class="msg">${esc(g.message)}</div><div class="road">${road}</div>
+    <div class="rules">Le plus proche de 9 gagne · Joueur 1:1 · Banque 0,95:1 · Égalité 8:1</div></div>`;
+}
+const DIE = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+function crapsCenter(g) {
+  const dice = g.rolling ? `<div class="die rolling">🎲</div><div class="die rolling d2">🎲</div>`
+    : g.dice.length ? g.dice.map((d, i) => `<div class="die ${App.lastRoll !== g.rollId ? 'land' : ''}" style="animation-delay:${i * 0.08}s">${DIE[d]}</div>`).join('') : '<div class="die idle">⚀</div><div class="die idle">⚀</div>';
+  if (!g.rolling) App.lastRoll = g.rollId;
+  const sum = !g.rolling && g.dice.length ? `<b class="dsum">${g.dice[0] + g.dice[1]}</b>` : '';
+  return `<div class="zt"><div class="dice">${dice}${sum}</div><div class="puck ${g.point ? 'on' : ''}">${g.point ? 'ON · ' + g.point : 'OFF'}</div></div>
+    <div class="zb"><div class="msg">${esc(g.message)}</div><div class="road">${g.rolls.map(r => `<i class="rd n${r === 7 ? 7 : ''}">${r}</i>`).join('')}</div>
+    <div class="rules" title="Pass : 7 ou 11 gagne, 2, 3 ou 12 perd, sinon il faut refaire le point avant un 7. Don't Pass : l'inverse (12 remboursé). Field (1er lancer seulement) : 3, 4, 9, 10, 11 payés 1 pour 1, 2 et 12 payés 2 pour 1.">Pass : 7/11 ✔ 2/3/12 ✘ · Don't Pass : l'inverse · Field : 2-3-4-9-10-11-12 ⓘ</div></div>`;
 }
 
 /* ---------- Barre d'actions ---------- */
@@ -389,10 +412,10 @@ function renderActions(g) {
       html = `<div class="info">${info}</div>`;
     }
     if (g.myHand) html += `<div class="myhand">Ta main : <b>${esc(g.myHand)}</b></div>`;
-  } else {
+  } else if (g.type === "blackjack") {
     if (g.round !== App.bjRound) { App.bjRound = g.round; App.bjPending = 0; }
     const myTurn = g.toAct === me.id;
-    sig = ['b', g.phase, g.round, myTurn, me.ready, me.out, me.chips, me.bet, me.cards.length, App.bjPending].join('|');
+    sig = ['b', g.phase, g.round, myTurn, me.ready, me.out, me.chips, me.bet, me.cards.length, App.bjPending, me.insDecided, me.canSplit, !!me.split].join('|');
     if (sig === App.actionSig) return;
     if (me.out) html = '<div class="info">💀 Ruiné — la banque te remercie</div>';
     else if (g.phase === 'betting' && !me.ready) {
@@ -404,16 +427,47 @@ function renderActions(g) {
         ${App.lastBet && App.lastBet <= me.chips ? `<button class="btn" data-act="sameBet">Même mise (${fmt(App.lastBet)})</button>` : ''}
         <button class="btn gold" data-act="bet" ${App.bjPending >= minB && App.bjPending > 0 ? '' : 'disabled'}>Miser ✔</button>
       </div>`;
+    } else if (g.phase === 'insurance' && !me.insDecided) {
+      const half = Math.floor(me.bet / 2);
+      html = `<div class="act-row">
+        <div class="info">🛡️ La banque montre un As. Assurer ${fmt(half)} jetons ? (payé 2 contre 1 si elle a un Blackjack)</div>
+        <button class="btn gold" data-act="insure" data-v="1">🛡️ Assurer (${fmt(half)})</button>
+        <button class="btn" data-act="insure" data-v="0">Non merci</button>
+      </div>`;
     } else if (myTurn) {
       const canDouble = me.cards.length === 2 && me.chips >= me.bet;
       html = `<div class="act-row">
         <button class="btn blue" data-act="hit">🃏 Carte</button>
         <button class="btn red" data-act="stand">✋ Rester</button>
         ${canDouble ? `<button class="btn gold" data-act="double">✖️2 Doubler (${fmt(me.bet)})</button>` : ''}
+        ${me.canSplit ? `<button class="btn" data-act="split">✂️ Séparer (${fmt(me.bet)})</button>` : ''}
       </div>`;
     } else {
       const cur = g.seats.find(s => s.id === g.toAct);
-      html = `<div class="info">${g.phase === 'betting' ? '⏳ Les autres misent…' : cur ? `⏳ Au tour de ${esc(cur.name)}…` : g.phase === 'dealer' ? '🎩 La banque joue…' : ''}</div>`;
+      html = `<div class="info">${g.phase === 'insurance' ? '🛡️ Les autres décident de s\'assurer…' : g.phase === 'betting' ? '⏳ Les autres misent…' : cur ? `⏳ Au tour de ${esc(cur.name)}…` : g.phase === 'dealer' ? '🎩 La banque joue…' : ''}</div>`;
+    }
+  }
+  if (g.type === 'baccarat' || g.type === 'craps') {
+    if (g.round !== App.bjRound) { App.bjRound = g.round; App.bjPending = 0; }
+    if (!g.zones[App.zone]) App.zone = Object.keys(g.zones)[0];
+    const myRoll = g.type === 'craps' && g.toAct === me.id;
+    sig = ['k', g.type, g.phase, g.round, me.ready, me.out, me.chips, App.bjPending, App.zone, myRoll].join('|');
+    if (sig === App.actionSig) return;
+    if (me.out) html = '<div class="info">💀 Ruiné — la banque te remercie</div>';
+    else if (g.phase === 'betting' && !me.ready) {
+      const minB = Math.min(g.minBet, me.chips);
+      html = `<div class="act-row">
+        <div class="zones">${Object.entries(g.zones).map(([k, l]) => `<button class="zone z-${k} ${App.zone === k ? 'sel' : ''}" data-act="zone" data-v="${k}">${l}</button>`).join('')}</div>
+        <div class="chips">${[5, 10, 25, 100, 500].filter(v => v <= me.chips).map(v => `<button class="pchip c${v}" data-act="chip" data-v="${v}">${v}</button>`).join('')}</div>
+        <div class="pending">${esc(g.zones[App.zone])} : <b>${fmt(App.bjPending)}</b></div>
+        <button class="btn" data-act="clearBet">Effacer</button>
+        ${App.lastBet && App.lastBet <= me.chips ? `<button class="btn" data-act="sameBet">Même mise (${fmt(App.lastBet)})</button>` : ''}
+        <button class="btn gold" data-act="bet" ${App.bjPending >= minB && App.bjPending > 0 ? '' : 'disabled'}>Miser ✔</button>
+      </div>`;
+    } else if (myRoll) html = '<div class="act-row"><button class="btn gold big" data-act="roll">🎲 Lancer les dés !</button></div>';
+    else {
+      const sh = g.seats.find(s => s.id === g.shooter);
+      html = `<div class="info">${g.phase === 'betting' ? '⏳ Les autres misent…' : g.type === 'craps' && sh && g.phase === 'playing' ? `🎲 ${esc(sh.name)} lance les dés…` : g.phase === 'results' ? '' : '🎴 Le croupier distribue…'}</div>`;
     }
   }
   App.actionSig = sig;
@@ -517,10 +571,14 @@ document.addEventListener('click', e => {
     }
     case 'clearBet': App.bjPending = 0; renderActions(App.game); break;
     case 'sameBet': App.bjPending = App.lastBet; renderActions(App.game); break;
-    case 'bet': App.lastBet = App.bjPending; play({ a: 'bet', amount: App.bjPending }); break;
+    case 'bet': App.lastBet = App.bjPending; play({ a: 'bet', amount: App.bjPending, zone: App.zone }); break;
+    case 'zone': App.zone = v; FX.play('chip'); renderActions(App.game); break;
+    case 'roll': play({ a: 'roll' }); break;
     case 'hit': play({ a: 'hit' }); break;
     case 'stand': play({ a: 'stand' }); break;
     case 'double': play({ a: 'double' }); break;
+    case 'split': play({ a: 'split' }); break;
+    case 'insure': play({ a: 'insurance', yes: v === '1' }); break;
     case "previewBk": FX.bankrupt({ name: App.me.name, avatar: Shop.myAvatar() }); break;
     case 'emote': App.send({ t: 'emote', e: b.dataset.e }); break;
     case "croupier": Croupier.poke(); break;

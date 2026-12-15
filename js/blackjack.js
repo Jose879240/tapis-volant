@@ -6,7 +6,7 @@ class BlackjackGame {
     this.seats = players.map(p => ({
       id: p.id, name: p.name, avatar: p.avatar, isAI: p.isAI, level: p.level,
       chips: settings.stack, bet: 0, hand: [], status: '', result: '', delta: 0, out: false, outRound: 0,
-      ready: false, done: false, bj: false,
+      ready: false, done: false, bj: false, first: null, other: null, splitDone: false, ins: 0, insDecided: false,
     }));
     this.shoe = Cards.newDeck(6); this.count = 0; this.shoeId = 1;
     this.round = 0; this.dealer = []; this.hideHole = true;
@@ -39,7 +39,7 @@ class BlackjackGame {
     }
     this.round++;
     for (const s of this.seats) if (s.drunk > 0) s.drunk--;
-    for (const s of this.seats) Object.assign(s, { bet: 0, hand: [], status: '', result: '', delta: 0, ready: false, done: false, bj: false });
+    for (const s of this.seats) Object.assign(s, { bet: 0, hand: [], status: '', result: '', delta: 0, ready: false, done: false, bj: false, first: null, other: null, splitDone: false, ins: 0, insDecided: false });
     this.dealer = []; this.hideHole = true; this.toAct = -1;
     this.phase = 'betting';
     this.deadline = Date.now() + 20000;
@@ -74,12 +74,52 @@ class BlackjackGame {
     this.hooks.event({ type: 'sound', name: 'deal' });
     for (const s of players) if (Cards.bjTotal(s.hand).total === 21) { s.bj = true; s.done = true; s.status = 'Blackjack !'; }
     const upV = Cards.bjValue(this.dealer[0]);
+    if (upV === 11) return this.startInsurance(players);
     if (upV >= 10 && Cards.bjTotal(this.dealer).total === 21) {
       this.revealHole();
       this.message = 'Le croupier a un Blackjack 😱';
       this.changed();
       return this.later(() => this.settle(), 1500);
     }
+    this.message = `Manche ${this.round}/${this.s.bjRounds}`;
+    this.toAct = -1;
+    this.nextPlayer();
+  }
+  /* Assurance : la banque montre un As, chacun peut assurer la moitié de sa mise (payée 2 contre 1 si la banque a un Blackjack) */
+  startInsurance(players) {
+    this.phase = 'insurance';
+    this.deadline = Date.now() + 9000;
+    this.message = 'La banque montre un As : assurance ?';
+    for (const s of this.seats) s.insDecided = !(s.bet > 0) || s.bj || s.chips < Math.floor(s.bet / 2) || Math.floor(s.bet / 2) < 1;
+    for (const s of players) if (s.isAI && !s.insDecided) {
+      const take = (s.level || 2) >= 4 && this.trueCount() >= 3;   // seul le Terminator compte assez bien pour que ça vaille le coup
+      this.later(() => this.insure(s.id, take), 600 + Math.random() * 1500);
+    }
+    this.insTimer = this.later(() => this.endInsurance(), 9000);
+    this.changed();
+    if (this.seats.every(x => x.insDecided)) { this.clear(this.insTimer); this.later(() => this.endInsurance(), 300); }
+  }
+  insure(id, yes) {
+    if (this.phase !== 'insurance') return;
+    const s = this.seats.find(x => x.id === id);
+    if (!s || s.insDecided) return;
+    s.insDecided = true;
+    if (yes) { s.ins = Math.floor(s.bet / 2); s.chips -= s.ins; s.status = `Assuré (${s.ins})`; this.hooks.event({ type: 'sound', name: 'chip' }); }
+    this.changed();
+    if (this.seats.every(x => x.insDecided)) { this.clear(this.insTimer); this.later(() => this.endInsurance(), 500); }
+  }
+  endInsurance() {
+    if (this.phase !== 'insurance') return;
+    for (const s of this.seats) s.insDecided = true;
+    this.phase = 'playing'; this.deadline = 0;
+    if (Cards.bjTotal(this.dealer).total === 21) {
+      this.revealHole();
+      this.message = 'Le croupier a un Blackjack 😱' + (this.seats.some(s => s.ins) ? ' · les assurances paient !' : '');
+      this.changed();
+      return this.later(() => this.settle(), 1500);
+    }
+    if (this.seats.some(s => s.ins)) this.hooks.event({ type: 'toast', text: '🛡️ Pas de Blackjack pour la banque : les assurances sont perdues' });
+    for (const s of this.seats) if (s.ins && !s.bj) s.status = '';
     this.message = `Manche ${this.round}/${this.s.bjRounds}`;
     this.toAct = -1;
     this.nextPlayer();
@@ -112,10 +152,13 @@ class BlackjackGame {
     const s = this.seats[this.toAct];
     if (!s || !s.isAI) return;
     const canDouble = s.hand.length === 2 && s.chips >= s.bet;
+    if (this.canSplit(s) && AI.bjSplit(s.drunk > 0 ? 1 : (s.level || 2), s.hand, this.dealer[0])) return this.act(s.id, { a: 'split' });
     this.act(s.id, { a: AI.bjMove(s.drunk > 0 ? 1 : (s.level || 2), s.hand, this.dealer[0], canDouble) });
   }
+  canSplit(s) { return s.hand.length === 2 && !s.splitDone && Cards.bjValue(s.hand[0]) === Cards.bjValue(s.hand[1]) && s.chips >= s.bet; }
   act(id, d) {
-    if (this.phase !== 'playing') return;
+    if (d.a === "insurance") return this.insure(id, !!d.yes);
+    if (this.phase !== "playing") return;
     const s = this.seats[this.toAct];
     if (!s || s.id !== id || s.done) return;
     if (d.a === 'hit') {
@@ -127,17 +170,31 @@ class BlackjackGame {
       this.hooks.event({ type: 'sound', name: 'chip' });
     } else if (d.a === 'stand') {
       s.done = true; s.status = 'Reste';
+    } else if (d.a === 'split') {
+      if (!this.canSplit(s)) return;
+      const aces = Cards.bjValue(s.hand[0]) === 11;
+      s.chips -= s.bet; s.splitDone = true;
+      s.other = { hand: [s.hand[1], this.draw()], bet: s.bet, done: aces, status: aces ? 'As séparés' : '' };
+      s.hand = [s.hand[0], this.draw()]; s.status = 'Split ✂️';
+      if (aces) { s.done = true; s.status = 'As séparés'; }   // As séparés : une seule carte chacun
+      this.hooks.event({ type: 'sound', name: 'deal' });
     } else return;
     const t = Cards.bjTotal(s.hand).total;
     if (t > 21) { s.done = true; s.status = 'Sauté ! 💥'; this.hooks.event({ type: 'sound', name: 'bust' }); }
     else if (t === 21 && !s.done) { s.done = true; s.status = '21 !'; }
     this.clear(this.turnTimer);
+    if (s.done && s.other) {
+      s.first = { hand: s.hand, bet: s.bet, status: s.status };
+      s.hand = s.other.hand; s.bet = s.other.bet; s.done = s.other.done; s.status = s.other.status || '2e main';
+      s.other = null;
+      if (!s.done && Cards.bjTotal(s.hand).total === 21) { s.done = true; s.status = '21 !'; }
+    }
     if (s.done) this.nextPlayer(); else this.prompt();
   }
   dealerPlay() {
     this.phase = 'dealer'; this.deadline = 0;
     this.revealHole();
-    const alive = this.seats.filter(s => s.bet > 0 && !s.bj && Cards.bjTotal(s.hand).total <= 21);
+    const alive = this.seats.filter(s => s.bet > 0 && !s.bj && (Cards.bjTotal(s.hand).total <= 21 || (s.first && Cards.bjTotal(s.first.hand).total <= 21)));
     this.changed();
     const step = () => {
       const t = Cards.bjTotal(this.dealer).total;
@@ -154,21 +211,28 @@ class BlackjackGame {
     this.revealHole();
     const d = Cards.bjTotal(this.dealer).total;
     const dealerBJ = this.dealer.length === 2 && d === 21;
+    const one = (hand, bet, bj) => {
+      const p = Cards.bjTotal(hand).total;
+      if (bj && !dealerBJ) return [Math.floor(bet * 2.5), 'Blackjack ! 🎉'];
+      if (bj && dealerBJ) return [bet, 'Égalité'];
+      if (dealerBJ) return [0, 'Perdu'];
+      if (p > 21) return [0, 'Sauté'];
+      if (d > 21 || p > d) return [bet * 2, 'Gagné !'];
+      if (p === d) return [bet, 'Égalité'];
+      return [0, 'Perdu'];
+    };
     for (const s of this.seats) {
       if (!(s.bet > 0)) continue;
-      const p = Cards.bjTotal(s.hand).total;
-      let pay = 0, res;
-      if (s.bj && !dealerBJ) { pay = Math.floor(s.bet * 2.5); res = 'Blackjack ! 🎉'; }
-      else if (s.bj && dealerBJ) { pay = s.bet; res = 'Égalité'; }
-      else if (dealerBJ) res = 'Perdu';
-      else if (p > 21) res = 'Sauté';
-      else if (d > 21 || p > d) { pay = s.bet * 2; res = 'Gagné !'; }
-      else if (p === d) { pay = s.bet; res = 'Égalité'; }
-      else res = 'Perdu';
-      s.chips += pay; s.delta = pay - s.bet; s.result = res;
+      let pay = 0, staked = s.bet + s.ins, res;
+      const [p2, r2] = one(s.hand, s.bet, s.bj);
+      if (s.first) { const [p1, r1] = one(s.first.hand, s.first.bet, false); pay += p1; staked += s.first.bet; res = `${r1.replace(/ !.*/, '')} / ${r2.replace(/ !.*/, '')}`; }
+      else res = r2;
+      pay += p2;
+      if (s.ins && dealerBJ) { pay += s.ins * 3; res += ' · assurance payée'; }
+      s.chips += pay; s.delta = pay - staked; s.result = res;
     }
     this.phase = 'results';
-    this.message = d > 21 ? 'Le croupier saute ! 🎉' : `Le croupier fait ${d}`;
+    this.message = d > 21 ? "Le croupier saute ! 🎉" : dealerBJ ? "Blackjack de la banque 😱" : `Le croupier fait ${d}`;
     this.hooks.event({ type: 'sound', name: 'win' });
     this.changed();
     this.later(() => this.endRound(), 4200);
@@ -194,7 +258,7 @@ class BlackjackGame {
   }
   forceEnd() {
     this.destroy(); this.dead = false;
-    for (const s of this.seats) if (this.phase !== 'results' && s.bet > 0 && !s.out) s.chips += s.bet; // mises en cours rendues
+    for (const s of this.seats) if (this.phase !== 'results' && s.bet > 0 && !s.out) s.chips += s.bet + s.ins + (s.first ? s.first.bet : 0) + (s.other ? s.other.bet : 0); // mises en cours rendues
     this.gameOver();
   }
   replaceWithAI(id) {
@@ -232,15 +296,18 @@ class BlackjackGame {
     return {
       type: "blackjack", phase: this.phase, round: this.round, rounds: this.s.bjRounds, minBet: this.s.minBet, shoeId: this.shoeId, shoeLeft: this.shoe.length,
       dealer: dealerCards, dealerTotal, message: this.message, ranking: this.ranking || [],
-      toAct: cur && this.phase === 'playing' ? cur.id : null,
+      toAct: cur && this.phase === 'playing' ? cur.id : null, insurance: this.phase === 'insurance',
       turnLeft: this.deadline ? this.deadline - Date.now() : 0,
-      turnTotal: this.phase === 'betting' ? 20000 : this.s.turnTime * 1000,
+      turnTotal: this.phase === 'betting' ? 20000 : this.phase === 'insurance' ? 9000 : this.s.turnTime * 1000,
       seats: this.seats.map(s => {
         const t = Cards.bjTotal(s.hand);
         return {
           id: s.id, name: s.name, avatar: s.avatar, isAI: s.isAI, level: s.level, chips: s.chips, bet: s.bet,
           cards: s.hand, total: t.total, soft: t.soft && t.total < 21, status: s.status, result: s.result, delta: s.delta,
-          out: s.out, ready: s.ready, done: s.done,
+          out: s.out, ready: s.ready, done: s.done, ins: s.ins, insDecided: s.insDecided,
+          stake: s.bet + (s.first ? s.first.bet : 0) + (s.other ? s.other.bet : 0), canSplit: cur === s && this.phase === 'playing' && this.canSplit(s),
+          split: s.first ? { cards: s.first.hand, total: Cards.bjTotal(s.first.hand).total, status: s.first.status }
+            : s.other ? { cards: s.other.hand, total: Cards.bjTotal(s.other.hand).total, status: 'en attente' } : null,
         };
       }),
     };

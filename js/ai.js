@@ -80,6 +80,19 @@ const AI = (() => {
     b = Math.max(minBet, Math.round(b / 5) * 5);
     return Math.min(chips, b);
   }
+  // séparer une paire ? (stratégie de base ; l'amateur ne sépare que les As et les 8, le poisson au hasard)
+  function bjSplit(level, hand, dealerUp) {
+    const v = Cards.bjValue(hand[0]), d = Cards.bjValue(dealerUp);
+    if (level === 1) return rnd() < 0.3;
+    if (v === 11 || v === 8) return true;
+    if (level === 2) return false;
+    if (v === 10 || v === 5) return false;
+    if (v === 9) return (d >= 2 && d <= 6) || d === 8 || d === 9;
+    if (v === 7 || v === 3 || v === 2) return d >= 2 && d <= 7;
+    if (v === 6) return d >= 2 && d <= 6;
+    if (v === 4) return d === 5 || d === 6;
+    return false;
+  }
   function bjMove(level, hand, dealerUp, canDouble) {
     const { total, soft } = Cards.bjTotal(hand);
     const d = Cards.bjValue(dealerUp);
@@ -106,5 +119,5 @@ const AI = (() => {
     return 'hit';
   }
 
-  return { LEVELS, BOT_NAMES, decide, bjBet, bjMove };
+  return { LEVELS, BOT_NAMES, decide, bjBet, bjMove, bjSplit };
 })();

@@ -63,7 +63,7 @@ const Shop = (() => {
           <li>🥇 1<sup>re</sup> place : 150 + 50 par joueur à la table</li>
           <li>🥈 2<sup>e</sup> place : 80 + 20 par joueur · 🥉 3<sup>e</sup> : 50 + 10 par joueur</li>
           <li>🎟️ Participation : 30 pépites, même si tu finis ruiné</li>
-          <li>⏱️ Partie arrêtée avant 5 mains (poker) ou 3 manches (blackjack) : 10 pépites seulement</li>
+          <li>⏱️ Partie arrêtée avant 5 mains (poker) ou 3 manches (autres jeux) : 10 pépites seulement</li>
           <li>🎰 Le casino solo : tes gains aux machines à sous</li>
         </ul>
         <p class="small">Les bonus s'utilisent en partie avec le bouton 🎒 en haut de la table. Les pépites n'ont aucune valeur réelle et ne s'achètent pas.</p>
@@ -262,7 +262,9 @@ const Shop = (() => {
       a.hand = num; a.left--; saveAssoc();
       if (a.left <= 0) { App.assoc = null; saveAssoc(); el.classList.add('hidden'); FX.toast('🕵️ L\'Associé a fini son service. Il en a assez vu.'); return; }
     }
-    const txt = g.type === 'poker' ? pokerHint(g) : bjHint(g);
+    const txt = g.type === 'poker' ? pokerHint(g) : g.type === 'blackjack' ? bjHint(g) : g.type === 'baccarat'
+      ? 'Mise sur la <b>Banque</b> : c\'est le pari le moins cher (1,06 % pour la maison). L\'Égalité est un piège (14 %).'
+      : 'Reste sur <b>Pass</b> ou <b>Don\'t Pass</b> (environ 1,4 % pour la maison). Le Field coûte 5,6 %.';
     el.innerHTML = `<span class="who">🕵️ L'Associé <small>${a.left} ${g.type === 'poker' ? 'main(s)' : 'manche(s)'}</small></span><span class="what">${txt}</span>`;
     el.classList.remove('hidden');
   }
@@ -316,7 +318,7 @@ const Shop = (() => {
     const rk = ev.ranking || [];
     const i = rk.findIndex(p => p.id === App.me.id); if (i < 0) return;
     const n = rk.length;
-    const broke = ev.game === 'blackjack' && !(rk[i].chips > 0);
+    const broke = ev.game !== 'poker' && !(rk[i].chips > 0);
     // partie écourtée (moins de 5 mains de poker ou 3 manches de blackjack) : petite prime seulement, pas de farm
     const g = App.game || {};
     const short = ev.game === 'poker' ? (g.hand || 0) < 5 : (g.round || 0) < 3;

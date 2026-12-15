@@ -28,6 +28,19 @@ const Croupier = (() => {
     drink: ['Un verre pour {t} ? Le service est compris, la lucidité non.', '{t} boit. Je sens que je vais bien m\'amuser.'],
     power: ['Hé ! Je t\'ai vu, tricheur.', 'Je n\'ai rien vu. Ça vous coûtera un pourboire.', 'Les coups tordus, c\'est interdit… sauf s\'ils sont payés.'],
     over: ['Fin de partie. La maison vous remercie et garde vos jetons.', 'C\'est terminé. Rentrez bien, et pensez à votre banquier.'],
+    bjSplit: ['{n} sépare sa paire. Deux fois plus de chances de perdre.', 'Split pour {n}. Audacieux… ou désespéré.'],
+    bjIns: ['Assurance ? C\'est le seul pari que je vous conseille de refuser.', 'La banque montre un As. Vous tremblez ?'],
+    bacBets: ['Joueur, Banque ou Égalité ? Faites vos jeux.', 'Le sabot est chaud. Misez.', 'Banque ou Joueur ? Choisissez votre camp.'],
+    bacNatural: ['Naturel ! Pas besoin de tirer.', 'Neuf d\'entrée. La classe.'],
+    bacBanker: ['La Banque gagne. Comme toujours, au fond.', 'Banque ! Je ne dirai pas que je suis content… si, en fait.'],
+    bacPlayer: ['Le Joueur gagne. Profitez-en, c\'est rare.', 'Joueur ! Ne vous habituez pas.'],
+    bacTie: ['Égalité ! Huit pour un, les rêveurs sont récompensés.', 'Égalité. Ça n\'arrive jamais. Sauf maintenant.'],
+    crBets: ['Nouveau lanceur : {n}. Placez vos paris.', 'Les dés sont à {n}. Pass ou Don\'t Pass ?'],
+    crNatural: ['Sept ! Naturel pour le lanceur.', 'Onze ! Yo-leven, comme on dit à Vegas.'],
+    crCraps: ['Craps ! Les dés sont cruels.', 'Deux, trois ou douze… c\'est la vie.'],
+    crPoint: ['Point fixé : {p}. Faut le refaire avant le sept.', 'Le point est {p}. Le sept vous guette.'],
+    crSevenOut: ['Seven out ! Le lanceur s\'est planté.', 'Sept. Merci pour les jetons, {n}.'],
+    crHit: ['Point refait ! {n} a la main chaude.', 'Bravo {n}, le point est fait. Ça ne durera pas.'],
     poke: ['Ne touchez pas au croupier, s\'il vous plaît.', 'Oui ? Une réclamation ? Le bureau des pleurs est fermé.',
       'Je suis payé pour distribuer, pas pour vous consoler.', 'Un conseil ? Arrête de jouer.', 'Encore toi ? Va plutôt miser.',
       'Je m\'appelle Marcel, trente ans de casino, et jamais vu un jeu pareil.', 'Pas de pourboire, pas de sourire.'],
@@ -59,9 +72,12 @@ const Croupier = (() => {
   /* réactions aux changements d'état de la partie */
   function update(g) {
     const p = prev; prev = { type: g.type, hand: g.hand, street: g.street, phase: g.phase, round: g.round, totals: {} };
-    $('#croupier').classList.toggle('hidden', g.type !== 'poker');
+    const lostN = g.seats.filter(s => s.bet && s.delta < 0).length, wonN = g.seats.filter(s => s.bet && s.delta > 0).length;
+    const mood = g.type === 'poker' ? (g.phase === 'showdown' ? 'happy' : 'normal') : g.phase === 'results' ? (lostN > wonN ? 'happy' : lostN < wonN ? 'sad' : 'normal') : 'normal';
+    const el = $('#croupier');
+    el.classList.remove('hidden');
+    if (el.dataset.mood !== mood || !el.firstChild) { el.dataset.mood = mood; el.innerHTML = `${Avatars.html(LOOK, mood)}<b>Marcel</b>`; }
     if (g.type === 'poker') {
-      $('#croupier').innerHTML = `${Avatars.html(LOOK, g.phase === 'showdown' ? 'happy' : 'normal')}<b>Marcel</b>`;
       if (p.type !== 'poker') return;
       if (g.hand !== p.hand && g.phase === 'betting') say('newHand', { h: g.hand }, { chance: 0.55 });
       else if (g.street !== p.street && ['flop', 'turn', 'river'].includes(g.street)) say(g.street, {}, { chance: 0.6 });
@@ -70,8 +86,11 @@ const Croupier = (() => {
         if (w && w.id === App.me.id) say('meWin', {}, { force: true });
         else if (ws) say('showdown', { w: ws.name }, { force: true });
       }
-    } else {
-      g.seats.forEach(s => { prev.totals[s.id] = s.cards.length ? s.total : 0; });
+    } else if (g.type !== 'blackjack') bankLines(g, p);
+    else {
+      g.seats.forEach(s => { prev.totals[s.id] = s.cards.length ? s.total : 0; prev.split = prev.split || {}; prev.split[s.id] = !!s.split; });
+      if (p.type === 'blackjack' && g.phase === 'insurance' && p.phase !== 'insurance') say('bjIns', {}, { chance: 0.8 });
+      if (p.type === 'blackjack') for (const s of g.seats) if (s.split && !(p.split || {})[s.id]) { say('bjSplit', { n: s.name }, { chance: 0.8 }); break; }
       if (p.type !== 'blackjack') return;
       if (g.phase !== p.phase) {
         if (g.phase === 'betting') say('bjBets', {}, { chance: 0.7 });
@@ -87,6 +106,26 @@ const Croupier = (() => {
         const before = (p.totals || {})[s.id] || 0;
         if (s.cards.length && s.total > 21 && before <= 21 && before > 0) { say('bjBust', { n: s.name }, { chance: 0.8 }); break; }
         if (s.cards.length === 2 && s.total === 21 && before !== 21) { say('bjBJ', { n: s.name }, { force: true }); break; }
+      }
+    }
+  }
+  function bankLines(g, p) {
+    Object.assign(prev, { point: g.point, rollId: g.rollId, shooter: g.shooter, pHand: (g.pHand || []).length });
+    if (p.type !== g.type) return;
+    const sh = g.seats.find(s => s.id === g.shooter);
+    if (g.phase === 'betting' && p.phase !== 'betting') {
+      if (g.type === 'craps') say('crBets', { n: sh && sh.name }, { chance: 0.7 }); else say('bacBets', {}, { chance: 0.6 });
+    }
+    if (g.type === 'baccarat') {
+      if (g.pHand.length === 2 && g.bHand.length === 2 && p.pHand < 2 && (g.pTotal >= 8 || g.bTotal >= 8)) say('bacNatural', {}, { chance: 0.7 });
+      if (g.phase === 'results' && p.phase !== 'results') say({ banker: 'bacBanker', player: 'bacPlayer', tie: 'bacTie' }[g.winner], {}, { force: g.winner === 'tie', chance: 0.8 });
+    } else {
+      if (g.point && !p.point) say('crPoint', { p: g.point }, { chance: 0.8 });
+      if (g.phase === 'results' && p.phase !== 'results') {
+        const sum = g.dice[0] + g.dice[1];
+        if (g.outcome === 'pass') say(p.point ? 'crHit' : 'crNatural', { n: sh && sh.name }, { force: true });
+        else if (p.point) say('crSevenOut', { n: sh && sh.name }, { force: true });
+        else if (sum !== 7) say('crCraps', {}, { chance: 0.9 });
       }
     }
   }

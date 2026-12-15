@@ -106,7 +106,16 @@ const Slots = (() => {
         <button class="mcard m-pigs" data-game="pigs">
           <div class="mc-city">Hippodrome</div><div class="mc-name">Courses de cochons</div>
           <div class="mc-syms">🐖 🏁 🍎 🥇</div><div class="mc-tag">6 cochons · paris gagnant ou placé · cotes en direct</div><div class="mc-play">Parier ▶</div>
-        </button></div>`;
+        </button>
+        ${[['vpoker', 'Machine à cartes', 'Vidéo poker', '🃏 🂡 👑 💰', 'Jacks or Better · garde, tire, quinte flush royale ×800', 'Jouer'],
+          ['baccarat', 'Table de jeu', 'Baccara', '🎴 9️⃣ 🏦 🤝', 'Joueur, Banque ou Égalité · le jeu des casinos de Macao', 'Jouer'],
+          ['keno', 'Loterie', 'Keno', '🔢 🎱 🎯 💸', 'Coche jusquà 10 numéros, 20 boules tirées sur 80', 'Jouer'],
+          ['scratch', 'Bureau de tabac', 'Cartes à gratter', '🎟️ 🍀 💎 👑', '3 tickets de 10 à 250 pépites · jusquà ×500', 'Gratter'],
+          ['crash', 'Arcade', 'Crash', '🚀 📈 💥 💰', 'Encaisse avant que la fusée explose', 'Décoller']]
+          .map(([id, city, name, syms, tag, play]) => `<button class="mcard m-${id}" data-solo="open" data-id="${id}">
+          <div class="mc-city">${city}</div><div class="mc-name">${name}</div>
+          <div class="mc-syms">${syms}</div><div class="mc-tag">${tag}</div><div class="mc-play">${play} ▶</div>
+        </button>`).join('')}</div>`;
   }
   function renderMachine() {
     const m = cur;

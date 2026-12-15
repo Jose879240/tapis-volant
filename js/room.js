@@ -17,14 +17,14 @@ class HostRoom {
       case 'ping': this.sendTo(pid, { t: 'pong' }); break;
       case 'join': this.join(pid, m); break;
       case 'vote':
-        if (this.phase === 'vote' && (m.g === 'poker' || m.g === 'blackjack') && this.players.some(p => p.id === pid && !p.isAI)) {
+        if (this.phase === 'vote' && HostRoom.GAMES.includes(m.g) && this.players.some(p => p.id === pid && !p.isAI)) {
           this.votes[pid] = m.g; this.sync();
           if (this.humans().every(p => this.votes[p.id])) this.finishVote();
         }
         break;
       case 'act':
         if (!this.game || !m.d) break;
-        if (m.d.a === 'bet' && this.game.placeBet) this.game.placeBet(pid, m.d.amount);
+        if (m.d.a === 'bet' && this.game.placeBet) this.game.placeBet(pid, m.d.amount, m.d);
         else this.game.act(pid, m.d);
         break;
       case 'avatar': {   // changement de tenue (uniquement dans le salon)
@@ -169,10 +169,11 @@ class HostRoom {
   finishVote() {
     if (this.phase !== 'vote') return;
     clearTimeout(this.voteTimer);
-    const c = { poker: 0, blackjack: 0 };
+    const c = Object.fromEntries(HostRoom.GAMES.map(g => [g, 0]));
     for (const v of Object.values(this.votes)) c[v]++;
-    const tie = c.poker === c.blackjack;
-    this.chosen = tie ? (Math.random() < 0.5 ? 'poker' : 'blackjack') : c.poker > c.blackjack ? 'poker' : 'blackjack';
+    const max = Math.max(...Object.values(c)), best = HostRoom.GAMES.filter(g => c[g] === max);
+    const tie = best.length > 1;
+    this.chosen = best[Math.floor(Math.random() * best.length)];
     this.phase = 'voteResult';
     this.event({ type: 'vote', result: this.chosen, counts: c, tie });
     this.sync();
@@ -183,7 +184,8 @@ class HostRoom {
     this.phase = 'playing';
     const hooks = { change: () => this.sync(), event: ev => this.event(ev) };
     const players = this.players.map(p => ({ ...p }));
-    this.game = this.chosen === 'poker' ? new PokerGame(players, this.settings, hooks) : new BlackjackGame(players, this.settings, hooks);
+    const Cls = { poker: PokerGame, blackjack: BlackjackGame, baccarat: BaccaratGame, craps: CrapsGame }[this.chosen];
+    this.game = new Cls(players, this.settings, hooks);
     this.sync();
   }
 
@@ -192,7 +194,7 @@ class HostRoom {
       code: this.code, phase: this.phase, settings: this.settings, chosen: this.chosen,
       players: this.players.map(p => ({ id: p.id, name: p.name, avatar: p.avatar, isAI: p.isAI, level: p.level, isHost: !!p.isHost, connected: p.connected })),
       voted: Object.keys(this.votes), voteLeft: this.phase === 'vote' ? Math.max(0, this.voteEnds - Date.now()) : 0,
-      counts: Object.values(this.votes).reduce((a, v) => (a[v]++, a), { poker: 0, blackjack: 0 }),
+      counts: Object.values(this.votes).reduce((a, v) => (a[v]++, a), Object.fromEntries(HostRoom.GAMES.map(g => [g, 0]))),
     };
   }
   sync() {
@@ -210,3 +212,4 @@ class HostRoom {
     for (const p of this.humans()) this.sendTo(p.id, { t: 'event', ev });
   }
 }
+HostRoom.GAMES = ['poker', 'blackjack', 'baccarat', 'craps'];
