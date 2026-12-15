@@ -50,8 +50,9 @@ const Solo = (() => {
       </div>`;
   }
   async function vpDeal() {
-    if (busy || !Wallet.spend(bet())) return noMoney();
-    busy = true; vp.stake = bet(); vp.res = null;
+    const amt = bet();               // montant figé AVANT le débit (sinon un TAPIS se relit à 0)
+    if (busy || !Wallet.spend(amt)) return noMoney();
+    busy = true; vp.stake = amt; vp.res = null;
     vp.deck = Cards.newDeck(1); vp.hand = []; vp.held = [false, false, false, false, false]; vp.stage = 'dealing';
     for (let i = 0; i < 5; i++) { vp.hand.push(vp.deck.pop()); FX.play('deal'); vpRender(); await wait(110); }
     vp.stage = 'held'; busy = false; vpRender();
@@ -114,8 +115,9 @@ const Solo = (() => {
   }
   function bacBet(k) {
     if (busy) return;
-    if (!Wallet.spend(bet())) return noMoney();
-    bac.bets[k] = (bac.bets[k] || 0) + bet(); FX.play('chip'); bacRender();
+    const amt = bet();
+    if (!Wallet.spend(amt)) return noMoney();
+    bac.bets[k] = (bac.bets[k] || 0) + amt; FX.play('chip'); bacRender();
   }
   function bacClear() { if (busy) return; Wallet.add(bacTotal()); bac.bets = {}; bacRender(); }
   function bacRebet() {
@@ -201,9 +203,10 @@ const Solo = (() => {
   async function kGo() {
     const sp = keno.picks.size;
     if (busy || !sp) return;
-    if (!Wallet.spend(bet())) return noMoney();
+    const stake = bet();
+    if (!Wallet.spend(stake)) return noMoney();
     busy = true; keno.res = null; keno.drawn = []; keno.hits = 0;
-    const stake = bet(), pool = Array.from({ length: 80 }, (_, i) => i + 1);
+    const pool = Array.from({ length: 80 }, (_, i) => i + 1);
     Cards.shuffle(pool);
     for (const n of pool.slice(0, 20)) {
       keno.drawn.push(n);
@@ -326,8 +329,9 @@ const Solo = (() => {
   const AUTOS = [0, 1.2, 1.5, 2, 3, 5, 10, 25, 100];
   function crGo() {
     if (cr.state === 'fly') return;
-    if (!Wallet.spend(bet())) return noMoney();
-    Object.assign(cr, { state: 'fly', at: crashPoint(), t0: performance.now(), stake: bet(), out: 0 });
+    const amt = bet();
+    if (!Wallet.spend(amt)) return noMoney();
+    Object.assign(cr, { state: "fly", at: crashPoint(), t0: performance.now(), stake: amt, out: 0 });
     FX.play('vote'); crashRender();
     const tick = () => {
       if (cr.state !== 'fly') return;
