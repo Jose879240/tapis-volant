@@ -56,6 +56,7 @@ class BlackjackGame {
     if (!s || s.out || s.ready) return;
     amount = Math.floor(Number(amount) || 0);
     amount = Math.min(s.chips, Math.max(this.minBetFor(s), amount));
+    if (amount === s.chips && amount > this.s.minBet) this.hooks.event({ type: 'announce', kind: 'allin', id: s.id, name: s.name.replace(/ \(IA\)$/, ''), amount });
     s.bet = amount; s.chips -= amount; s.ready = true; s.status = `Mise ${amount}`;
     this.hooks.event({ type: 'sound', name: 'chip' });
     this.changed();

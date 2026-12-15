@@ -18,6 +18,7 @@ const Admin = (() => {
   const HELP = [
     ['pepites 5000', 'ajoute des pépites (négatif pour en retirer, « 10k » accepté)'],
     ['solde 2500', 'fixe le solde exact'],
+    ['jetons Gégé 500', 'en partie (hôte) : donne des jetons de table à un joueur (« moi », « tous », « ruinés » acceptés, négatif pour en retirer) ; un joueur ruiné est réanimé'],
     ['bonus associe 5', 'ajoute des bonus (associe, biere, mojito, whisky, tequila, eau, ou « tout »)'],
     ['garde-robe', 'débloque tous les objets de la garde-robe'],
     ['reset', 'remet le portefeuille à zéro (500 pépites, rien d\'acheté)'],
@@ -28,6 +29,16 @@ const Admin = (() => {
     const c = (cmd || '').toLowerCase();
     if (!c) return '';
     if (c === 'aide' || c === 'help' || c === '?') return HELP.map(([k, d]) => `${k} → ${d}`).join('\n');
+    if (c === 'jetons' || c === 'chips' || c === 'reanimer' || c === 'réanimer') {
+      const words = line.trim().replace(/^\//, '').split(/\s+/).slice(1);
+      const n = c.startsWith('r') ? (num(words[words.length - 1]) || 1000) : num(words.pop());
+      if (c.startsWith('r') && !isNaN(num(words[words.length - 1]))) words.pop();
+      if (isNaN(n) || !words.length) return '❌ Exemple : jetons Gégé 500 · jetons tous 1000 · réanimer Gégé';
+      if (!App.host) return '❌ Seul l\'hôte de la table peut donner des jetons (c\'est son navigateur qui arbitre la partie).';
+      const r = App.host.adminChips(words.join(' '), n);
+      if (r.err) return '❌ ' + r.err;
+      return `✅ ${n >= 0 ? '+' : ''}${fmt(n)} jetons → ${r.ok.join(', ')}`;
+    }
     if (c === 'pepites' || c === 'pépites' || c === 'give' || /^[+-]?\d/.test(c)) {
       const n = num(/^[+-]?\d/.test(c) ? c : a);
       if (isNaN(n)) return '❌ Montant invalide. Exemple : pepites 5000';
@@ -70,10 +81,20 @@ const Admin = (() => {
         <button class="btn sm" data-adm="cmd" data-c="bonus tout 5">5 de chaque bonus</button>
         <button class="btn sm" data-adm="cmd" data-c="garde-robe">Tout débloquer</button>
       </div>
+      ${tableQuick()}
       <pre id="admLog">${esc(log.slice(-8).join('\n')) || 'Tape « aide » pour la liste des commandes.'}</pre>
       <div class="adm-row"><input id="admCmd" placeholder="ex. pepites 5000" autocomplete="off"><button class="btn gold" data-adm="run">OK</button></div>
       <button class="btn ghost" data-adm="close">Fermer</button></div>`;
     box.classList.remove('hidden'); $('#admCmd').focus();
+  }
+  function tableQuick() {
+    const g = App.game;
+    if (!App.host || !g || g.phase === 'over' || App.room?.phase !== 'playing') return '';
+    return `<div class="adm-table"><h3>🎲 Jetons de la partie en cours</h3>${g.seats.map(s => `<div class="adm-seat ${s.out ? 'out' : ''}">
+        <span>${s.out ? '💀' : '🪙'} <b>${esc(s.name)}</b> ${s.out ? 'ruiné' : fmt(s.chips)}</span>
+        ${s.out ? `<button class="btn sm gold" data-adm="cmd" data-c="jetons #${s.id} 1000">⚡ Réanimer (+1 000)</button>`
+          : `<button class="btn sm" data-adm="cmd" data-c="jetons #${s.id} 500">+500</button><button class="btn sm" data-adm="cmd" data-c="jetons #${s.id} 2000">+2 000</button><button class="btn sm ghost" data-adm="cmd" data-c="jetons #${s.id} -500">−500</button>`}
+      </div>`).join('')}</div>`;
   }
   function close() { $('#over').classList.add('hidden'); $('#over').innerHTML = ''; }
   function exec(line) {
@@ -82,6 +103,7 @@ const Admin = (() => {
     if ($('#admLog')) { $('#admLog').textContent = log.slice(-8).join('\n'); $('#admLog').scrollTop = 1e9; }
     if ($('#admCmd')) $('#admCmd').value = '';
     if (unlocked === false) return;
+    if (/^\/?(jetons|chips|r[ée]animer)/i.test(line.trim())) setTimeout(() => { const t = document.querySelector('#over .adm-table'); if (t) t.outerHTML = tableQuick(); }, 50);
     if (App.sideScreen === 'shop') Shop.openSide(document.querySelector('#shopInner .tabs .sel')?.dataset.v === 'wardrobe' ? 'wardrobe' : 'shop');
   }
   async function login() {
@@ -102,7 +124,7 @@ const Admin = (() => {
       else if (b.dataset.adm === 'cmd') exec(b.dataset.c);
       return;
     }
-    if (e.target.closest('.wallet-chip, .wallet, .lobby-side .coins')) {
+    if (e.target.closest('.wallet-chip, .wallet, .lobby-side .coins, #topCode')) {
       const now = Date.now(); taps = taps.filter(t => now - t < 2000); taps.push(now);
       if (taps.length >= 5) { taps = []; open(); }
     }

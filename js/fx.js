@@ -348,12 +348,42 @@ const FX = (() => {
   };
   const SCENE_KEYS = Object.keys(SCENES);
 
+  /* Réanimation : défibrillateur, électrocardiogramme qui repart, le joueur se relève */
+  function reviveScene(p) {
+    const el = document.createElement('div');
+    el.className = 'rv-overlay';
+    const title = 'RÉANIMATION'.split('').map((ch, i) => `<span style="animation-delay:${0.05 * i}s">${ch}</span>`).join('');
+    el.innerHTML = `
+      <div class="rv-flash"></div>
+      <div class="bk-title rv-title">${title}</div>
+      <div class="rv-stage">
+        <div class="rv-bed"></div>
+        <div class="rv-body">${Avatars.html(p.avatar, 'sad', 'rv-dead')}${Avatars.html(p.avatar, 'happy', 'rv-alive')}<div class="rv-halo"></div></div>
+        <div class="rv-pad l">⚡</div><div class="rv-pad r">⚡</div>
+        <div class="rv-clear">DÉGAGEZ !</div>
+      </div>
+      <svg class="rv-ecg" viewBox="0 0 600 80" preserveAspectRatio="none"><path d="M0 40 H170 L180 40 L190 40 H260 L270 12 L282 70 L292 28 L300 40 H360 L370 8 L382 74 L392 24 L400 40 H460 L470 10 L482 72 L492 26 L500 40 H600"/></svg>
+      <div class="bk-name">${esc(p.name)}</div>
+      <div class="bk-joke rv-joke">est de retour à la table ! ${p.amount > 0 ? `+${fmt(p.amount)} jetons` : ''}</div>`;
+    document.body.appendChild(el);
+    duck(5.4);
+    play('turn');
+    setTimeout(() => play('bust'), 900);                  // 1er choc
+    setTimeout(() => play('bust'), 1900);                 // 2e choc
+    setTimeout(() => { play('turn'); }, 2500);           // le cœur repart
+    setTimeout(() => { play('turn'); }, 2850);
+    setTimeout(() => { play('jackpot'); confetti(90); }, 3100);
+    setTimeout(() => el.classList.add('out'), 4900);
+    setTimeout(() => { el.remove(); nextBk(); }, 5400);
+  }
   const queue = []; let busy = false;
   function bankrupt(p) { queue.push(p); if (!busy) nextBk(); }
+  function revive(p) { queue.push({ ...p, revive: true }); if (!busy) nextBk(); }
   function nextBk() {
     const p = queue.shift();
     if (!p) { busy = false; return; }
     busy = true;
+    if (p.revive) return reviveScene(p);
     const key = SCENES[p.scene] ? p.scene : SCENE_KEYS[Math.floor(Math.random() * SCENE_KEYS.length)];
     const sc = SCENES[key];
     const title = sc.title.split('').map((ch, i) => `<span style="animation-delay:${0.05 * i}s">${ch === ' ' ? '&nbsp;' : esc(ch)}</span>`).join('');
@@ -372,5 +402,5 @@ const FX = (() => {
     setTimeout(() => { el.remove(); nextBk(); }, 5100);
   }
 
-  return { play, toggleMute, isMuted: () => muted, toggleMusic, isMusicOn: () => musicOn, setDrunk, say, toggleVoice, isVoiceOn: () => voiceOn, hasSpeech, toast, confetti, bankrupt, SCENES: SCENE_KEYS };
+  return { play, toggleMute, isMuted: () => muted, toggleMusic, isMusicOn: () => musicOn, setDrunk, say, toggleVoice, isVoiceOn: () => voiceOn, hasSpeech, toast, confetti, bankrupt, revive, SCENES: SCENE_KEYS };
 })();

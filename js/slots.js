@@ -29,7 +29,9 @@ const Slots = (() => {
         { s: '🔺', w: 2, pay: { 3: 20, 4: 80, 5: 400 }, wild: true }, { s: '☀️', w: 2, scatter: { 3: 2, 4: 10, 5: 50 } }],
     },
   ];
-  const BETS = [1, 2, 5, 10, 25, 50, 100];
+  const BETS = [1, 2, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 'TAPIS'];
+  const betOf = i => BETS[i] === 'TAPIS' ? Math.max(1, Wallet.coins) : BETS[i];
+  const betLabel = i => BETS[i] === 'TAPIS' ? 'TAPIS !' : fmt(BETS[i]);
   let cur = null, betIdx = 2, spinning = false, lastGrid = null;
 
   const pickSym = m => {
@@ -135,7 +137,7 @@ const Slots = (() => {
           <button class="lever" data-slot="spin" title="Tirer le levier"><i></i></button>
         </div>
         <div class="slot-ui">
-          <div class="disp"><span>Mise</span><div class="betrow"><button data-slot="bet" data-d="-1">−</button><b id="slotBet">${BETS[betIdx]}</b><button data-slot="bet" data-d="1">+</button></div></div>
+          <div class="disp"><span>Mise</span><div class="betrow"><button data-slot="bet" data-d="-1">−</button><b id="slotBet">${betLabel(betIdx)}</b><button data-slot="bet" data-d="1">+</button></div></div>
           <button class="btn gold big spinbtn" data-slot="spin">TOURNER 🎰</button>
           <div class="disp"><span>Gain</span><b id="slotWin" class="win-val">0</b></div>
         </div>
@@ -147,7 +149,7 @@ const Slots = (() => {
 
   function spin() {
     if (!cur || spinning) return;
-    const m = cur, bet = BETS[betIdx];
+    const m = cur, bet = betOf(betIdx);
     if (!Wallet.spend(bet)) { FX.toast('💸 Pas assez de pépites pour cette mise !'); return; }
     spinning = true; refreshWallet();
     $('#slotWin').textContent = '0';
@@ -205,7 +207,7 @@ const Slots = (() => {
       case 'lobby': if (!spinning) { cur = null; renderLobby(); } break;
       case 'open': cur = MACHINES.find(m => m.id === b.dataset.id); lastGrid = null; renderMachine(); break;
       case 'spin': spin(); break;
-      case 'bet': if (!spinning) { betIdx = Math.max(0, Math.min(BETS.length - 1, betIdx + +b.dataset.d)); $('#slotBet').textContent = BETS[betIdx]; } break;
+      case 'bet': if (!spinning) { betIdx = Math.max(0, Math.min(BETS.length - 1, betIdx + +b.dataset.d)); $('#slotBet').textContent = betLabel(betIdx); } break;
       case 'help': if (Wallet.help()) { FX.toast('🆘 Le patron glisse 150 pépites dans ta poche. Chut !'); cur ? renderMachineHead() : renderLobby(); } break;
     }
   });

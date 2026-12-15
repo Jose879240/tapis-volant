@@ -133,9 +133,12 @@ function onEvent(ev) {
     case 'toast': FX.toast(ev.text); break;
     case 'sound': FX.play(ev.name); break;
     case 'bankrupt': FX.bankrupt(ev); break;
+    case 'revive': FX.revive(ev); break;
     case 'vote': voteAnimation(ev); break;
     case "gameover": FX.play("win"); FX.confetti(); Shop.reward(ev); break;
     case "drink": Shop.onDrink(ev); break;
+    case 'tip': Shop.onTip(ev); break;
+    case 'tipFail': Wallet.add(ev.amount); FX.toast('↩️ ' + ev.text); break;
     case "secret": Shop.onSecret(ev); break;
   }
   Croupier.onEvent(ev);
@@ -376,6 +379,12 @@ function crapsCenter(g) {
 }
 
 /* ---------- Barre d'actions ---------- */
+const TABLE_CHIPS = [5, 10, 25, 100, 500, 1000, 5000, 10000];
+const chipLabel = v => v >= 1000 ? v / 1000 + 'k' : v;
+function tableChips(me) {
+  return `<div class="chips">${TABLE_CHIPS.filter(v => v <= me.chips).map(v => `<button class="pchip c${v}" data-act="chip" data-v="${v}">${chipLabel(v)}</button>`).join('')}</div>
+    <button class="btn tapis" data-act="tapisBet" title="Miser tous tes jetons">TAPIS !</button>`;
+}
 function renderActions(g) {
   const me = g.seats.find(s => s.id === App.me.id);
   const emotes = `<div class="emotes">${EMOTES.map(e => `<button data-act="emote" data-e="${e}">${e}</button>`).join('')}</div>`;
@@ -405,6 +414,7 @@ function renderActions(g) {
           <input type="range" id="raiseRange" min="${minTo}" max="${maxTo}" step="1" value="${minTo}">
         </div>
         <button class="btn gold" data-act="raise">${verb} <span id="raiseVal">${fmt(minTo)}</span></button>` : ''}
+        <button class="btn tapis" data-act="tapisPoker" data-to="${maxTo}" data-raise="${canRaise ? 1 : 0}" title="Tous tes jetons au milieu">TAPIS ! (${fmt(me.chips)})</button>
       </div>`;
     } else {
       const cur = g.seats.find(s => s.id === g.toAct);
@@ -421,7 +431,7 @@ function renderActions(g) {
     else if (g.phase === 'betting' && !me.ready) {
       const minB = Math.min(g.minBet, me.chips);
       html = `<div class="act-row">
-        <div class="chips">${[5, 10, 25, 100, 500].filter(v => v <= me.chips).map(v => `<button class="pchip c${v}" data-act="chip" data-v="${v}">${v}</button>`).join('')}</div>
+        ${tableChips(me)}
         <div class="pending">Mise : <b>${fmt(App.bjPending)}</b></div>
         <button class="btn" data-act="clearBet">Effacer</button>
         ${App.lastBet && App.lastBet <= me.chips ? `<button class="btn" data-act="sameBet">Même mise (${fmt(App.lastBet)})</button>` : ''}
@@ -458,7 +468,7 @@ function renderActions(g) {
       const minB = Math.min(g.minBet, me.chips);
       html = `<div class="act-row">
         <div class="zones">${Object.entries(g.zones).map(([k, l]) => `<button class="zone z-${k} ${App.zone === k ? 'sel' : ''}" data-act="zone" data-v="${k}">${l}</button>`).join('')}</div>
-        <div class="chips">${[5, 10, 25, 100, 500].filter(v => v <= me.chips).map(v => `<button class="pchip c${v}" data-act="chip" data-v="${v}">${v}</button>`).join('')}</div>
+        ${tableChips(me)}
         <div class="pending">${esc(g.zones[App.zone])} : <b>${fmt(App.bjPending)}</b></div>
         <button class="btn" data-act="clearBet">Effacer</button>
         ${App.lastBet && App.lastBet <= me.chips ? `<button class="btn" data-act="sameBet">Même mise (${fmt(App.lastBet)})</button>` : ''}
@@ -564,6 +574,13 @@ document.addEventListener('click', e => {
     case 'check': play({ a: 'check' }); break;
     case 'call': play({ a: 'call' }); break;
     case 'raise': play({ a: 'raise', amount: +$('#raiseRange').value }); break;
+    case 'tapisPoker': FX.play('chip'); play(b.dataset.raise === '1' ? { a: 'raise', amount: +b.dataset.to } : { a: 'call' }); break;
+    case 'tapisBet': {
+      const me = App.game.seats.find(s => s.id === App.me.id);
+      if (!me || !me.chips) break;
+      App.bjPending = me.chips; FX.play('chip');
+      play({ a: 'bet', amount: me.chips, zone: App.zone }); break;
+    }
     case 'preset': { const r = $('#raiseRange'); if (r) { r.value = v; r.dispatchEvent(new Event('input', { bubbles: true })); } break; }
     case 'chip': {
       const me = App.game.seats.find(s => s.id === App.me.id);

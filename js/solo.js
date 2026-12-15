@@ -1,12 +1,12 @@
 /* Jeux solo du casino : Vidéo poker, Baccara, Keno, Cartes à gratter, Crash — tout en pépites fictives */
 const Solo = (() => {
-  const BETS = [1, 2, 5, 10, 25, 50, 100, 250];
+  const BETS = [1, 2, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 'TAPIS'];
   let screen = null, betIdx = 3, busy = false;
-  const bet = () => BETS[betIdx];
+  const bet = () => BETS[betIdx] === 'TAPIS' ? Math.max(1, Wallet.coins) : BETS[betIdx];
   const coinsEl = () => `<div class="wallet">💰 <b class="coins">${fmt(Wallet.coins)}</b> pépites</div>`;
   const refresh = () => document.querySelectorAll('#casinoInner .coins').forEach(e => e.textContent = fmt(Wallet.coins));
   const head = title => `<div class="casino-head"><button class="btn ghost" data-solo="back">← Casino</button><h2>${title}</h2>${coinsEl()}</div>`;
-  const betRow = (dis) => `<div class="disp"><span>Mise</span><div class="betrow"><button data-solo="bet" data-d="-1" ${dis ? 'disabled' : ''}>−</button><b>${bet()}</b><button data-solo="bet" data-d="1" ${dis ? 'disabled' : ''}>+</button></div></div>`;
+  const betRow = (dis) => `<div class="disp"><span>Mise</span><div class="betrow"><button data-solo="bet" data-d="-1" ${dis ? 'disabled' : ''}>−</button><b class="${BETS[betIdx] === 'TAPIS' ? 'tapis-on' : ''}">${BETS[betIdx] === 'TAPIS' ? 'TAPIS !' : fmt(bet())}</b><button data-solo="bet" data-d="1" ${dis ? 'disabled' : ''}>+</button></div></div><button class="btn tapis" data-solo="tapis" ${dis ? 'disabled' : ''}>TAPIS !</button>`;
   const fly = (txt, good) => { const el = document.createElement('div'); el.className = 'solo-fly ' + (good ? 'good' : ''); el.textContent = txt; document.querySelector('#casinoInner').appendChild(el); setTimeout(() => el.remove(), 1600); };
   const card = (c, cls = '') => c < 0 ? `<div class="card back ${cls}"></div>` : `<div class="card ${cls} ${Cards.isRed(c) ? 'red' : ''}"><b>${Cards.RANKS[Cards.rank(c)]}</b><i>${Cards.SUITS[Cards.suit(c)]}</i></div>`;
   const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -393,6 +393,7 @@ const Solo = (() => {
       case 'open': open(v.id); break;
       case 'back': leave(); break;
       case 'bet': betIdx = Math.max(0, Math.min(BETS.length - 1, betIdx + +v.d)); RENDER[screen](); break;
+      case 'tapis': betIdx = BETS.length - 1; FX.play('allin'); RENDER[screen](); break;
       case 'vpdeal': vpDeal(); break;
       case 'vpdraw': vpDraw(); break;
       case 'hold': if (vp.stage === 'held') { vp.held[+v.i] = !vp.held[+v.i]; FX.play('chip'); vpRender(); } break;

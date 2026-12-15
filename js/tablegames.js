@@ -48,6 +48,7 @@ class BankGame {
     amount = Math.floor(Number(amount) || 0);
     amount = Math.min(s.chips, Math.max(Math.min(this.s.minBet, s.chips), amount));
     if (amount <= 0) return;
+    if (amount === s.chips && amount > this.s.minBet) this.ev({ type: 'announce', kind: 'allin', id: s.id, name: s.name.replace(/ \(IA\)$/, ''), amount });
     s.bet = amount; s.zone = d.zone; s.chips -= amount; s.ready = true;
     s.status = `${this.zones[d.zone]} · ${amount}`;
     this.ev({ type: 'sound', name: 'chip' });

@@ -143,13 +143,49 @@ const Shop = (() => {
         else if (n > 0) btn = `<button class="btn gold sm" data-bag="use" data-item="${b.id}">${b.drink ? 'Offrir…' : b.id === 'eau' ? 'Boire' : b.power ? 'Utiliser' : 'Engager'}</button>`;
         return `<div class="bag-row"><span class="ico">${b.ico}</span><div><b>${b.name}</b> × ${n}<small>${b.desc}</small></div>${btn}</div>`;
       }).join('');
-      box.innerHTML = `<div class="over-box bag"><h2>🎒 Mes bonus</h2>${rows}
-        <p class="small">Plus de bonus ? Boutique accessible depuis l'accueil ou le salon (💰 ${fmt(Wallet.coins)} pépites).</p>
+      box.innerHTML = `<div class="over-box bag">${bagTabs('bag')}${rows}
         <button class="btn ghost" data-bag="close">Fermer</button></div>`;
     }
     box.classList.remove('hidden');
   }
   const closeBag = () => $('#bag').classList.add('hidden');
+  const bagTabs = cur => `<div class="bag-top"><div class="wallet">💰 <b class="coins">${fmt(Wallet.coins)}</b> pépites</div>
+    <div class="tabs">${[['bag', '🎒 Mon sac'], ['shop', '🛍️ Boutique'], ['tip', '💸 Donner']].map(([k, l]) => `<button class="${k === cur ? 'sel' : ''}" data-bag="tab" data-v="${k}">${l}</button>`).join('')}</div></div>`;
+  /* boutique en pleine partie : mêmes bonus, même prix, sans quitter la table */
+  function openShopTab() {
+    const rows = Wallet.BONUS.map(b => `<div class="bag-row"><span class="ico">${b.ico}</span><div><b>${b.name}</b> <small class="own">× ${Wallet.inv(b.id)} en stock</small><small>${b.desc}</small></div>
+      <button class="btn gold sm" data-bag="buy" data-item="${b.id}" ${Wallet.coins < b.price ? 'disabled' : ''}>💰 ${b.price}</button></div>`).join('');
+    $('#bag').innerHTML = `<div class="over-box bag">${bagTabs('shop')}${rows}<button class="btn ghost" data-bag="close">Fermer</button></div>`;
+    $('#bag').classList.remove('hidden');
+  }
+  /* don de pépites aux joueurs humains présents à la table */
+  let tipTo = null, tipAmt = 100, lastTip = 0;
+  function openTipTab() {
+    const humans = (App.room ? App.room.players : []).filter(p => !p.isAI && p.id !== App.me.id && p.connected !== false);
+    if (!humans.some(p => p.id === tipTo)) tipTo = humans[0] ? humans[0].id : null;
+    $('#bag').innerHTML = `<div class="over-box bag">${bagTabs('tip')}
+      ${humans.length ? `<p class="small">Tes pépites perso (boutique, garde-robe, casino) passent directement dans la réserve de l'autre.</p>
+        <div class="targets">${humans.map(p => `<button class="${p.id === tipTo ? 'sel' : ''}" data-bag="tipto" data-to="${p.id}">${Avatars.html(p.avatar, 'happy')}<span>${esc(p.name)}</span></button>`).join('')}</div>
+        <div class="tip-amts">${[50, 100, 500, 1000, 5000].map(v => `<button class="btn sm ${v === tipAmt ? 'gold' : ''}" data-bag="tipamt" data-v="${v}">${fmt(v)}</button>`).join('')}
+          <input id="tipCustom" type="number" min="1" placeholder="Autre" value="${[50, 100, 500, 1000, 5000].includes(tipAmt) ? '' : tipAmt}"></div>
+        <button class="btn gold" data-bag="tipsend" ${Wallet.coins < 1 ? 'disabled' : ''}>💸 Donner ${fmt(tipAmt)} pépites</button>`
+      : '<p>Aucun autre joueur humain à la table (les IA n\'ont pas de poches).</p>'}
+      <button class="btn ghost" data-bag="close">Fermer</button></div>`;
+    $('#bag').classList.remove('hidden');
+  }
+  function sendTip() {
+    const c = $('#tipCustom'); if (c && +c.value > 0) tipAmt = Math.floor(+c.value);
+    if (!tipTo) return;
+    if (Date.now() - lastTip < 3000) return FX.toast('⏳ Doucement, un don toutes les 3 secondes.');
+    if (!Wallet.spend(tipAmt)) return FX.toast('💸 Tu n\'as pas assez de pépites.');
+    lastTip = Date.now();
+    App.send({ t: 'tip', to: tipTo, amount: tipAmt });
+    FX.play('chip'); openTipTab();
+  }
+  function onTip(ev) {
+    if (ev.to === App.me.id) { Wallet.add(ev.amount); FX.play('slotwin'); FX.confetti(60); }
+    FX.toast(ev.to === App.me.id ? `💸 ${ev.fromName} t'offre ${fmt(ev.amount)} pépites !` : `💸 ${ev.fromName} offre ${fmt(ev.amount)} pépites à ${ev.toName}`);
+  }
   let lastGive = 0;
   function useItem(id) {
     const g = App.game;
@@ -367,6 +403,15 @@ const Shop = (() => {
       switch (g.dataset.bag) {
         case 'close': closeBag(); break;
         case 'back': openBag(); break;
+        case 'tab': g.dataset.v === 'shop' ? openShopTab() : g.dataset.v === 'tip' ? openTipTab() : openBag(); break;
+        case 'buy': {
+          const it = Wallet.BONUS.find(x => x.id === g.dataset.item);
+          if (it && Wallet.spend(it.price)) { Wallet.addItem(it.id); FX.play('chip'); FX.toast(`${it.ico} ${it.name} ajouté à ton sac !`); openShopTab(); }
+          break;
+        }
+        case 'tipto': tipTo = g.dataset.to; openTipTab(); break;
+        case 'tipamt': tipAmt = +g.dataset.v; openTipTab(); break;
+        case 'tipsend': sendTip(); break;
         case 'use': useItem(g.dataset.item); break;
         case 'give': give(g.dataset.item, g.dataset.to); break;
         case 'power': power(g.dataset.item, g.dataset.to); break;
@@ -376,7 +421,8 @@ const Shop = (() => {
     if (e.target.id === 'bag') closeBag();
   });
   $('#btnBag').onclick = () => openBag();
+  $('#btnShopIn').onclick = () => openShopTab();
   refreshCoins();
 
-  return { onSecret, onPowerFail, myAvatar, openSide, closeSide, onDrink, afterRender, seatTag, reward, rewardHTML, cleanLook };
+  return { onTip, onSecret, onPowerFail, myAvatar, openSide, closeSide, onDrink, afterRender, seatTag, reward, rewardHTML, cleanLook };
 })();

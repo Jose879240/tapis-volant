@@ -1,13 +1,14 @@
 /* Casino solo, suite : roulette européenne et paris sur des courses de cochons (en pépites) */
 const Games = (() => {
   let busy = false, chip = 5;
-  const CHIPS = [1, 5, 25, 100, 500];
+  const CHIPS = [1, 5, 25, 100, 500, 1000, 5000, 10000, 'all'];
+  const chipVal = () => chip === 'all' ? Wallet.coins : chip;
   const head = title => `<div class="casino-head">
       <button class="btn ghost" data-game="back" ${busy ? 'disabled' : ''}>← Casino</button>
       <h2>${title}</h2>
       <div class="wallet">💰 <b class="coins">${fmt(Wallet.coins)}</b> pépites</div>
     </div>`;
-  const chipBar = () => `<div class="chipbar">${CHIPS.map(v => `<button class="pchip c${v} ${v === chip ? 'sel' : ''}" data-game="chip" data-v="${v}">${v}</button>`).join('')}</div>`;
+  const chipBar = () => `<div class="chipbar">${CHIPS.map(v => v === 'all' ? `<button class="btn tapis ${chip === 'all' ? 'sel' : ''}" data-game="chip" data-v="all" title="Le prochain pari prend toutes tes pépites">TAPIS !</button>` : `<button class="pchip c${v} ${v === chip ? 'sel' : ''}" data-game="chip" data-v="${v}">${v >= 1000 ? v / 1000 + 'k' : v}</button>`).join('')}</div>`;
 
   /* ======================= ROULETTE ======================= */
   const ORDER = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26];
@@ -18,6 +19,9 @@ const Games = (() => {
   // ce que rapporte chaque case (mise comprise) pour un numéro sorti
   function pays(key, n) {
     if (key[0] === 'n') return +key.slice(1) === n ? 36 : 0;
+    // à cheval (2 numéros, 17 contre 1) et carré (4 numéros, 8 contre 1) : « s3-6 », « q2-3-5-6 »
+    if (key[0] === 's' && key[1] !== 'p') return key.slice(1).split('-').map(Number).includes(n) ? 18 : 0;
+    if (key[0] === 'q') return key.slice(1).split('-').map(Number).includes(n) ? 9 : 0;
     if (n === 0) return 0;
     switch (key) {
       case 'red': return REDS.has(n) ? 2 : 0;
@@ -44,10 +48,23 @@ const Games = (() => {
     const v = bets[key];
     return `<button class="rc ${cls}" data-game="rbet" data-k="${key}">${label}${v ? `<i class="rchip">${v}</i>` : ''}</button>`;
   }
+  // zones de mise à cheval sur les bords des cases, et en carré sur les coins
+  function hot(key, cls, title) {
+    const v = bets[key];
+    return `<button class="rhot ${cls} ${v ? 'on' : ''}" data-game="rbet" data-k="${key}" title="${title}">${v ? `<i class="rchip">${v >= 1000 ? Math.round(v / 100) / 10 + 'k' : v}</i>` : ''}</button>`;
+  }
+  function hotspots(n, row, col) {
+    let h = '';
+    if (col < 11) h += hot(`s${n}-${n + 3}`, 'h-right', `À cheval ${n} / ${n + 3} · 17 contre 1`);
+    if (row < 3) h += hot(`s${n}-${n + 1}`, 'h-top', `À cheval ${n} / ${n + 1} · 17 contre 1`);
+    if (row < 3 && col < 11) h += hot(`q${n}-${n + 1}-${n + 3}-${n + 4}`, 'h-corner', `Carré ${n}, ${n + 1}, ${n + 3}, ${n + 4} · 8 contre 1`);
+    if (col === 0) h += hot(`s0-${n}`, 'h-left', `À cheval 0 / ${n} · 17 contre 1`);
+    return h;
+  }
   function tableHTML() {
     let nums = '';
     for (let row = 3; row >= 1; row--) {
-      for (let col = 0; col < 12; col++) { const n = col * 3 + row; nums += cell('n' + n, n, color(n)); }
+      for (let col = 0; col < 12; col++) { const n = col * 3 + row; nums += `<div class="rcw">${cell('n' + n, n, color(n))}${hotspots(n, row, col)}</div>`; }
       nums += cell('c' + row, '2:1', 'out');
     }
     return `<div class="rtable">
@@ -70,13 +87,15 @@ const Games = (() => {
           ${lastBets ? `<button class="btn" data-game="rrebet" ${busy ? 'disabled' : ''}>↺ Même mise</button>` : ''}
           <button class="btn gold big" data-game="rspin" ${busy || !total() ? 'disabled' : ''}>LANCER 🎡</button>
         </div>
-        <p class="small center-txt">Roulette européenne, un seul zéro · Plein 35 contre 1 · Douzaine et colonne 2 contre 1 · Chances simples 1 contre 1 (perdues sur le 0)</p>
+        <p class="small center-txt">Roulette européenne, un seul zéro · Plein 35 contre 1 · À cheval (bord entre 2 cases) 17 contre 1 · Carré (coin de 4 cases) 8 contre 1 · Douzaine et colonne 2 contre 1 · Chances simples 1 contre 1 (perdues sur le 0)</p>
       </div>`;
   }
   function rbet(key) {
     if (busy) return;
-    if (!Wallet.spend(chip)) { FX.toast('💸 Pas assez de pépites pour ce jeton.'); return; }
-    bets[key] = (bets[key] || 0) + chip; FX.play('chip'); renderRoulette();
+    const amt = chipVal();
+    if (!amt || !Wallet.spend(amt)) { FX.toast('💸 Pas assez de pépites pour ce jeton.'); return; }
+    if (chip === 'all') { FX.toast(`🔥 TAPIS ! ${fmt(amt)} pépites sur la table`); FX.play('allin'); }
+    bets[key] = (bets[key] || 0) + amt; FX.play('chip'); renderRoulette();
   }
   function rclear() { if (busy) return; Wallet.add(total()); bets = {}; renderRoulette(); }
   function rrebet() {
@@ -234,10 +253,12 @@ const Games = (() => {
   const renderPigs = () => { $('#casinoInner').innerHTML = pigsHTML(); };
   function pbet() {
     if (busy || race.done) return;
-    if (!Wallet.spend(chip)) { FX.toast('💸 Pas assez de pépites.'); return; }
+    const amt = chipVal();
+    if (!amt || !Wallet.spend(amt)) { FX.toast('💸 Pas assez de pépites.'); return; }
+    if (chip === 'all') { FX.toast(`🔥 TAPIS ! ${fmt(amt)} pépites sur un cochon`); FX.play('allin'); }
     const p = race.pigs[sel];
     const same = pbets.find(b => b.i === sel && b.type === betType);
-    if (same) same.amt += chip; else pbets.push({ i: sel, type: betType, amt: chip, odds: betType === 'win' ? p.win : p.place });
+    if (same) same.amt += amt; else pbets.push({ i: sel, type: betType, amt, odds: betType === 'win' ? p.win : p.place });
     FX.play('chip'); renderPigs();
   }
   function pgo() {
@@ -288,7 +309,7 @@ const Games = (() => {
       case 'roulette': screen = 'roulette'; renderRoulette(); window.scrollTo(0, 0); break;
       case 'pigs': screen = 'pigs'; if (!race || race.done) newRace(); renderPigs(); window.scrollTo(0, 0); break;
       case 'back': if (!busy) { if (screen === 'roulette' && total()) rclear(); screen = null; Slots.open(); } break;
-      case "chip": chip = +v; if (!busy) screen === "roulette" ? renderRoulette() : renderPigs(); break;
+      case "chip": chip = v === 'all' ? 'all' : +v; if (!busy) screen === "roulette" ? renderRoulette() : renderPigs(); break;
       case 'rbet': rbet(b.dataset.k); break;
       case 'rclear': rclear(); break;
       case 'rrebet': rrebet(); break;

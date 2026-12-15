@@ -9,7 +9,9 @@ const Dropper = (() => {
     high: { name: 'Kamikaze', m: [170, 24, 8, 2, 0.6, 0.2, 0.2] },
   };
   const mults = r => { const h = RISK[r].m; return [...h, ...h.slice(0, 6).reverse()]; };
-  const BETS = [1, 2, 5, 10, 25, 50, 100, 250];
+  const BETS = [1, 2, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 'TAPIS'];
+  const betOf = i => BETS[i] === 'TAPIS' ? Math.max(1, Wallet.coins) : BETS[i];
+  const betLabel = i => BETS[i] === 'TAPIS' ? 'TAPIS !' : fmt(BETS[i]);
   let risk = 'low', betIdx = 2, balls = [], raf = 0, cv = null, ctx = null, flash = {}, lastWin = null, pending = 0;
 
   function rtp(r) {
@@ -28,7 +30,7 @@ const Dropper = (() => {
         <canvas id="dropCv"></canvas>
         <div class="rctl">
           <div class="seg">${Object.entries(RISK).map(([k, v]) => `<button class="${k === risk ? 'sel' : ''}" data-drop="risk" data-v="${k}">${v.name}</button>`).join('')}</div>
-          <div class="disp"><span>Mise</span><div class="betrow"><button data-drop="bet" data-d="-1">−</button><b id="dropBet">${BETS[betIdx]}</b><button data-drop="bet" data-d="1">+</button></div></div>
+          <div class="disp"><span>Mise</span><div class="betrow"><button data-drop="bet" data-d="-1">−</button><b id="dropBet">${betLabel(betIdx)}</b><button data-drop="bet" data-d="1">+</button></div></div>
           <button class="btn gold big" data-drop="go">LÂCHER 🔻</button>
           <div class="disp"><span>Dernier gain</span><b id="dropLast">${lastWin == null ? '—' : fmt(lastWin)}</b></div>
         </div>
@@ -54,7 +56,7 @@ const Dropper = (() => {
 
   function drop() {
     if (!cv) return;
-    const bet = BETS[betIdx];
+    const bet = betOf(betIdx);
     if (balls.length >= 25) return;
     if (!Wallet.spend(bet)) { FX.toast('💸 Pas assez de pépites pour cette mise.'); return; }
     const path = Array.from({ length: ROWS }, () => Math.random() < 0.5 ? 0 : 1);
@@ -136,7 +138,7 @@ const Dropper = (() => {
       case 'back': flushPending(); cv = null; Slots.open(); break;
       case 'go': drop(); break;
       case 'risk': if (!balls.length) { risk = b.dataset.v; open(); } else FX.toast('⏳ Attends que les billes soient tombées pour changer de risque.'); break;
-      case 'bet': betIdx = Math.max(0, Math.min(BETS.length - 1, betIdx + +b.dataset.d)); $('#dropBet').textContent = BETS[betIdx]; break;
+      case 'bet': betIdx = Math.max(0, Math.min(BETS.length - 1, betIdx + +b.dataset.d)); $('#dropBet').textContent = betLabel(betIdx); break;
     }
   });
   document.addEventListener('keydown', e => {

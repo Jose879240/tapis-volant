@@ -51,6 +51,15 @@ class HostRoom {
         this.sync();
         break;
       }
+      case 'tip': {      // un joueur donne des pépites (sa réserve perso) à un autre joueur humain présent
+        const from = this.players.find(x => x.id === pid), to = this.players.find(x => x.id === m.to);
+        const amount = Math.floor(Number(m.amount) || 0);
+        const fail = text => this.sendTo(pid, { t: 'event', ev: { type: 'tipFail', amount, text } });
+        if (!from || amount <= 0 || amount > 10000000) { if (amount > 0) fail('Don refusé.'); break; }
+        if (!to || to.isAI || to.id === pid || to.connected === false) { fail('Ce joueur n\'est plus là : pépites rendues.'); break; }
+        this.event({ type: 'tip', from: pid, fromName: from.name, to: to.id, toName: to.name, amount });
+        break;
+      }
       case 'gift': {     // un joueur offre une boisson à un autre (ou se l'offre)
         const it = Wallet.DRINKS[m.item];
         const from = this.players.find(x => x.id === pid), to = this.players.find(x => x.id === m.to);
@@ -112,6 +121,43 @@ class HostRoom {
     for (const p of this.players) if (!p.isAI && p.id !== 'host' && now - (this.lastSeen[p.id] || now) > 15000) this.leave(p.id);
   }
 
+  /* Admin (navigateur de l'hôte uniquement) : donne ou retire des jetons de table en pleine partie.
+     Un joueur ruiné qui reçoit des jetons est réanimé et reprend à la main / manche suivante. */
+  adminChips(target, n) {
+    const g = this.game;
+    if (this.phase !== 'playing' || !g || g.phase === 'over') return { err: 'Pas de partie en cours.' };
+    const clean = x => x.replace(/ \(IA\)$/, '').toLowerCase();
+    const t = String(target || '').toLowerCase().replace(/^["']|["']$/g, '');
+    let seats;
+    if (t.startsWith('#')) seats = g.seats.filter(s => s.id === target.slice(1));
+    else if (t === 'tous' || t === 'all') seats = g.seats.slice();
+    else if (t === 'moi' || t === 'me') seats = g.seats.filter(s => s.id === 'host');
+    else if (['ruines', 'ruinés', 'morts', 'elimines', 'éliminés'].includes(t)) seats = g.seats.filter(s => s.out);
+    else {
+      const exact = g.seats.filter(s => clean(s.name) === t);
+      seats = exact.length ? exact : g.seats.filter(s => clean(s.name).startsWith(t));
+      if (seats.length > 1) return { err: `Plusieurs joueurs correspondent : ${seats.map(s => clean(s.name)).join(', ')}` };
+    }
+    if (!seats.length) return { err: `Joueur introuvable : ${target}. Joueurs : ${g.seats.map(s => clean(s.name)).join(', ')}` };
+    const done = [];
+    for (const s of seats) {
+      s.chips = Math.max(0, s.chips + n);
+      if (s.out && s.chips > 0) {
+        s.out = false; s.outRound = 0;
+        if (g.type === 'poker') { s.folded = true; s.last = 'De retour !'; g.ranking = g.ranking.filter(r => r.id !== s.id); }
+        else s.status = 'De retour !';
+        this.event({ type: 'revive', id: s.id, name: s.name, avatar: s.avatar, amount: n });
+        if (g.phase === 'betting' && s.isAI && !s.ready) setTimeout(() => {
+          if (g.aiBet) g.aiBet(s); else if (g.placeBet) g.placeBet(s.id, AI.bjBet(2, s.chips, g.s.minBet, 0));
+        }, 6000);
+        done.push(`${clean(s.name)} réanimé`);
+      } else done.push(clean(s.name));
+    }
+    this.event({ type: 'toast', text: n >= 0 ? `🎁 La banque offre ${fmt(n)} jetons à ${seats.length > 2 ? 'toute la table' : seats.map(s => s.name).join(' et ')}` : `🏦 La banque reprend ${fmt(-n)} jetons à ${seats.map(s => s.name).join(', ')}` });
+    this.event({ type: 'sound', name: 'chip' });
+    g.changed();
+    return { ok: done };
+  }
   hostCmd(m) {
     switch (m.cmd) {
       case 'addAI': {

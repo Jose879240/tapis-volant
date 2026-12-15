@@ -41,6 +41,7 @@ const Croupier = (() => {
     crPoint: ['Point fixé : {p}. Faut le refaire avant le sept.', 'Le point est {p}. Le sept vous guette.'],
     crSevenOut: ['Seven out ! Le lanceur s\'est planté.', 'Sept. Merci pour les jetons, {n}.'],
     crHit: ['Point refait ! {n} a la main chaude.', 'Bravo {n}, le point est fait. Ça ne durera pas.'],
+    revive: ['{n} revient d\'entre les morts. La banque est trop bonne.', 'Miracle ! {n} est ressuscité. Profite, ça ne se reproduira pas.', 'Tiens, {n}… je t\'avais déjà enterré.'],
     poke: ['Ne touchez pas au croupier, s\'il vous plaît.', 'Oui ? Une réclamation ? Le bureau des pleurs est fermé.',
       'Je suis payé pour distribuer, pas pour vous consoler.', 'Un conseil ? Arrête de jouer.', 'Encore toi ? Va plutôt miser.',
       'Je m\'appelle Marcel, trente ans de casino, et jamais vu un jeu pareil.', 'Pas de pourboire, pas de sourire.'],
@@ -134,6 +135,7 @@ const Croupier = (() => {
     switch (ev.type) {
       case 'announce': say(ev.kind === 'bet' ? 'raise' : ev.kind, { n: ev.name }, { chance: ev.kind === 'fold' ? 0.3 : 0.5, voice: false }); break;
       case 'bankrupt': setTimeout(() => say('bust', { n: ev.name }, { force: true }), 5600); break;
+      case 'revive': setTimeout(() => say('revive', { n: ev.name }, { force: true }), 5600); break;
       case 'drink': setTimeout(() => say('drink', { t: ev.toName }, { chance: 0.7 }), 1500); break;
       case 'gameover': setTimeout(() => say('over', {}, { force: true }), 1200); break;
       case 'toast': if (/rayons X|échange ses cartes|main neuve|boule de cristal/.test(ev.text)) setTimeout(() => say('power', {}, { chance: 0.8 }), 900); break;
