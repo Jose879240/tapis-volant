@@ -190,12 +190,12 @@ function renderLobby() {
     <div class="pgrid">${cards}${empty}</div>
     <div class="lobby-foot">
       <div class="settings">
-        ${opt('stack', [[500, '500'], [1000, '1 000'], [2000, '2 000'], [5000, '5 000'], [10000, '10 000']], '🪙 Jetons de départ')}
-        ${opt('sb', [[5, '5 / 10'], [10, '10 / 20'], [25, '25 / 50'], [50, '50 / 100'], [100, '100 / 200']], '♠️ Blindes (poker)')}
+        ${opt('stack', [[500, '500'], [1000, '1 000'], [2000, '2 000'], [5000, '5 000'], [10000, '10 000'], [20000, '20 000'], [50000, '50 000']], '🪙 Jetons de départ')}
+        ${opt('sb', [[5, '5 / 10'], [10, '10 / 20'], [25, '25 / 50'], [50, '50 / 100'], [100, '100 / 200'], [250, '250 / 500'], [500, '500 / 1 000']], '♠️ Blindes (poker)')}
         ${opt('blindEvery', [[0, 'Jamais'], [5, 'Toutes les 5 mains'], [10, 'Toutes les 10 mains'], [15, 'Toutes les 15 mains'], [20, 'Toutes les 20 mains']], '⬆️ Hausse des blindes')}
         ${opt('turnTime', [[15, '15 s'], [30, '30 s'], [45, '45 s'], [60, '60 s']], '⏱️ Temps de parole')}
         ${opt('bjRounds', [[5, '5'], [10, '10'], [15, '15'], [20, '20'], [30, '30']], '🂡 Manches (blackjack, baccara, craps)')}
-        ${opt('minBet', [[5, '5'], [10, '10'], [25, '25'], [50, '50'], [100, '100']], '🂡 Mise minimum')}
+        ${opt('minBet', [[5, '5'], [10, '10'], [25, '25'], [50, '50'], [100, '100'], [250, '250'], [500, '500']], '🂡 Mise minimum')}
       </div>
       ${host ? `
       <div class="host-ctl">
@@ -320,6 +320,21 @@ function renderGame() {
   App.turnKey = tk;
 }
 
+/* ---------- Réanimation par l'hôte ---------- */
+const reviveBtn = (s, g) => s.out && App.isHost && g.phase !== 'over' ? `<button class="revive-btn" data-act="reviveAsk" data-id="${s.id}" title="Le ramener à la table">⚡ Réanimer</button>` : '';
+function reviveAsk(id) {
+  const g = App.game, s = g && g.seats.find(x => x.id === id);
+  if (!s || !s.out) return;
+  const st = App.room.settings.stack;
+  const amts = [...new Set([st, Math.round(st / 2), Math.round(st / 4), 1000].filter(v => v > 0))].sort((a, b) => b - a);
+  $('#bag').innerHTML = `<div class="over-box bag revive-box"><h2>⚡ Réanimer ${esc(s.name)}</h2>
+    <div class="rv-pick">${Avatars.html(s.avatar, 'sad')}</div>
+    <p>Avec combien de jetons revient-il à la table ?</p>
+    <div class="tip-amts">${amts.map(v => `<button class="btn ${v === st ? 'gold' : ''}" data-act="reviveDo" data-id="${id}" data-v="${v}">${fmt(v)}${v === st ? ' (départ)' : ''}</button>`).join('')}</div>
+    <p class="small">Il reprend dès la main ou la manche suivante.</p>
+    <button class="btn ghost" data-act="reviveClose">Annuler</button></div>`;
+  $('#bag').classList.remove('hidden');
+}
 const hlCls = (g, c, board) => !g.highlight || !g.highlight.length || c < 0 ? "" : g.highlight.includes(c) ? " hl" : board ? " dim" : "";
 function pokerSeat(s, g, x, y) {
   const mood = s.out || s.folded ? 'sad' : s.won > 0 ? 'happy' : 'normal';
@@ -331,6 +346,7 @@ function pokerSeat(s, g, x, y) {
     <div class="av-wrap">${Shop.seatTag(s.id)}${Avatars.html(s.avatar, mood)}${g.dealer === s.id && !s.out ? '<div class="dbtn">D</div>' : ''}</div>
     <div class="plate">${levelTag(s)}<b>${esc(s.name)}</b><span>${s.out ? '💀 Ruiné' : '🪙 ' + fmt(s.chips)}</span>${turn ? timerHTML(g) : ''}</div>
     ${badge ? `<div class="badge ${s.won > 0 ? 'win' : ''}">${esc(badge)}</div>` : ''}
+    ${reviveBtn(s, g)}
   </div>`;
 }
 function pokerCenter(g) {
@@ -351,6 +367,7 @@ function bjSeat(s, g, x, y) {
     <div class="av-wrap">${Shop.seatTag(s.id)}${Avatars.html(s.avatar, mood)}${g.shooter === s.id && !s.out ? '<div class="dbtn shooter" title="Lanceur">🎲</div>' : ''}${turn || (g.phase === 'betting' && !s.ready && !s.out) || (g.phase === 'insurance' && s.bet && !s.insDecided) ? timerHTML(g) : ''}</div>
     <div class="plate">${levelTag(s)}<b>${esc(s.name)}</b><span>${s.out ? '💀 Ruiné' : '🪙 ' + fmt(s.chips)}</span></div>
     ${res ? `<div class="badge ${g.phase === 'results' && s.delta > 0 ? 'win' : g.phase === 'results' && s.delta < 0 ? 'lose' : ''}">${esc(res)}</div>` : ''}
+    ${reviveBtn(s, g)}
   </div>`;
 }
 function bjCenter(g) {
@@ -379,7 +396,7 @@ function crapsCenter(g) {
 }
 
 /* ---------- Barre d'actions ---------- */
-const TABLE_CHIPS = [5, 10, 25, 100, 500, 1000, 5000, 10000];
+const TABLE_CHIPS = [5, 10, 25, 100, 500, 1000, 5000, 10000, 25000];
 const chipLabel = v => v >= 1000 ? v / 1000 + 'k' : v;
 function tableChips(me) {
   return `<div class="chips">${TABLE_CHIPS.filter(v => v <= me.chips).map(v => `<button class="pchip c${v}" data-act="chip" data-v="${v}">${chipLabel(v)}</button>`).join('')}</div>
@@ -574,6 +591,14 @@ document.addEventListener('click', e => {
     case 'check': play({ a: 'check' }); break;
     case 'call': play({ a: 'call' }); break;
     case 'raise': play({ a: 'raise', amount: +$('#raiseRange').value }); break;
+    case 'reviveAsk': reviveAsk(b.dataset.id); break;
+    case 'reviveClose': $('#bag').classList.add('hidden'); break;
+    case 'reviveDo': {
+      const r = App.host && App.host.adminChips('#' + b.dataset.id, +v);
+      $('#bag').classList.add('hidden');
+      if (r && r.err) FX.toast('❌ ' + r.err);
+      break;
+    }
     case 'tapisPoker': FX.play('chip'); play(b.dataset.raise === '1' ? { a: 'raise', amount: +b.dataset.to } : { a: 'call' }); break;
     case 'tapisBet': {
       const me = App.game.seats.find(s => s.id === App.me.id);

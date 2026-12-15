@@ -186,12 +186,12 @@ class HostRoom {
       case 'settings': {
         const s = m.settings || {}, cur = this.settings;
         const pick = (k, allowed) => { const v = Number(s[k]); if (allowed.includes(v)) cur[k] = v; };
-        pick('stack', [500, 1000, 2000, 5000, 10000]);
-        pick('sb', [5, 10, 25, 50, 100]);
+        pick('stack', [500, 1000, 2000, 5000, 10000, 20000, 50000]);
+        pick('sb', [5, 10, 25, 50, 100, 250, 500]);
         pick('blindEvery', [0, 5, 10, 15, 20]);
         pick('turnTime', [15, 30, 45, 60]);
         pick('bjRounds', [5, 10, 15, 20, 30]);
-        pick('minBet', [5, 10, 25, 50, 100]);
+        pick('minBet', [5, 10, 25, 50, 100, 250, 500]);
         break;
       }
       case 'startVote':

@@ -877,3 +877,11 @@ b.tapis-on { color: #ff6b6b; }
 .rhot.h-corner { top: -9px; right: -9px; width: 15px; height: 15px; border-radius: 50%; z-index: 4; }
 .rhot .rchip { min-width: 20px; height: 20px; font-size: .55rem; line-height: 16px; }
 .rhot.on { z-index: 5; }
+.pchip.c25000 { background: linear-gradient(135deg, #ff9f1c, #7a2e00); font-size: .7rem; box-shadow: 0 4px 0 #0008, 0 0 14px #ff9f1caa; }
+/* réanimation par l'hôte */
+.revive-btn { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 6; border: 0; border-radius: 99px; padding: 5px 10px; background: linear-gradient(180deg, #3bff9e, #0a8a52); color: #04241a; font: 900 .72rem 'Nunito'; cursor: pointer; white-space: nowrap; box-shadow: 0 3px 0 #04412a, 0 0 14px #3bff9e99; animation: tapisPulse 1.4s ease-in-out infinite; }
+.revive-btn:hover { transform: translate(-50%, -50%) scale(1.08); }
+.seat.out .revive-btn { opacity: 1; filter: none; }
+.revive-box .rv-pick { width: 110px; margin: 0 auto; filter: grayscale(1); }
+.seat.out:has(.revive-btn) { opacity: 1; filter: none; }
+.seat.out:has(.revive-btn) > :not(.revive-btn) { opacity: .4; filter: grayscale(1); }
