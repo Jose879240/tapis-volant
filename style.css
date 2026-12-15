@@ -671,3 +671,12 @@ body.drunk-4 #game .table-wrap { filter: blur(3.2px); }
 .m-dropper.mcard { background: linear-gradient(160deg, #1b1464, #6a00a8); border-color: #00e5ff; }
 .dropper { max-width: 680px; margin: 0 auto; }
 #dropCv { display: block; margin: 0 auto; background: radial-gradient(circle at 50% 20%, #3a1a6a, #12062a); border: 3px solid #00e5ff; border-radius: 18px; box-shadow: 0 0 24px #00e5ff55, inset 0 0 30px #000; }
+/* roulette : montée du suspense en fin de course */
+.wheel-box { transition: transform .8s ease; }
+.wheel-box.suspense { transform: scale(1.08); }
+.wheel-box.suspense .wheel { box-shadow: 0 0 0 4px #d4af37, 0 0 40px #ffcc33aa, 0 12px 30px #000a; animation: glowpulse .7s ease-in-out infinite alternate; }
+@keyframes glowpulse { to { box-shadow: 0 0 0 4px #ffe58a, 0 0 70px #ffcc33, 0 12px 30px #000a; } }
+.ball-res.live { animation: none; }
+.ball-res.live b { animation: livepop .25s ease; }
+@keyframes livepop { from { transform: scale(1.3); } }
+.ball-res.live span { font-weight: 800; letter-spacing: 1px; text-transform: uppercase; }

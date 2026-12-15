@@ -14,7 +14,7 @@ const Games = (() => {
   const REDS = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
   const color = n => n === 0 ? 'green' : REDS.has(n) ? 'red' : 'black';
   const SEG = 360 / 37;
-  let bets = {}, lastBets = null, rot = 0, history = [], spinning = false;
+  let bets = {}, lastBets = null, rot = 0, history = [], spinning = false, ballAbs = 0;
   // ce que rapporte chaque case (mise comprise) pour un numéro sorti
   function pays(key, n) {
     if (key[0] === 'n') return +key.slice(1) === n ? 36 : 0;
@@ -35,9 +35,9 @@ const Games = (() => {
   function wheelHTML() {
     const grad = ORDER.map((n, i) => `${{ green: '#0f8a3c', red: '#c1121f', black: '#161616' }[color(n)]} ${i * SEG}deg ${(i + 1) * SEG}deg`).join(',');
     const nums = ORDER.map((n, i) => `<span style="transform:rotate(${i * SEG + SEG / 2}deg) translateY(calc(var(--wr) * -0.86))">${n}</span>`).join('');
-    return `<div class="wheel-box"><div class="pointer">▼</div>
+    return `<div class="wheel-box">
       <div class="wheel" id="wheel" style="background:conic-gradient(${grad});transform:rotate(${rot}deg)">${nums}<div class="hub"></div></div>
-      <div class="ball-orbit" id="ballOrbit"><i class="ball ${spinning || history.length ? '' : 'hidden'}"></i></div>
+      <div class="ball-orbit" id="ballOrbit" style="transform:rotate(${ballAbs}deg)"><i class="ball ${spinning || history.length ? '' : 'hidden'}"></i></div>
       <div class="ball-res" id="ballRes"></div></div>`;
   }
   function cell(key, label, cls = '') {
@@ -90,33 +90,61 @@ const Games = (() => {
     if (busy || !total()) return;
     busy = true; lastBets = { ...bets };
     const n = ORDER[Math.floor(Math.random() * 37)];
-    const idx = ORDER.indexOf(n);
-    const target = (360 - (idx * SEG + SEG / 2)) % 360;
-    const from = rot;
-    rot += 360 * 6 + ((target - (rot % 360)) + 360) % 360;
+    const thN = ORDER.indexOf(n) * SEG + SEG / 2;          // centre de la case gagnante, dans le repère de la roue
+    const from = rot, b0 = ballAbs;                                    // la bille repart d'où elle était
     spinning = true;
-    renderRoulette();             // la roue est redessinée à son ancien angle…
-    const w = $('#wheel');
-    const ease = 'cubic-bezier(.12,.6,.18,1)';
-    // …puis tourne jusqu'au nouvel angle (Web Animations : fiable même juste après un redessin)
-    w.animate([{ transform: `rotate(${from}deg)` }, { transform: `rotate(${rot}deg)` }], { duration: 5000, easing: ease, fill: 'forwards' });
-    // la bille part dans l'autre sens sur le rebord, ralentit puis tombe dans la case gagnante (en haut, sous le pointeur)
-    const orbit = $('#ballOrbit'), ball = orbit.querySelector('.ball');
-    orbit.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(-2880deg)' }], { duration: 5000, easing: ease, fill: 'forwards' });
-    ball.animate([
-      { transform: 'translate(-50%, calc(var(--wr) * -0.97))', offset: 0 },
-      { transform: 'translate(-50%, calc(var(--wr) * -0.97))', offset: 0.62 },
-      { transform: 'translate(-50%, calc(var(--wr) * -0.80))', offset: 0.74 },
-      { transform: 'translate(-50%, calc(var(--wr) * -0.90))', offset: 0.8 },
-      { transform: 'translate(-50%, calc(var(--wr) * -0.70))', offset: 0.88 },
-      { transform: 'translate(-50%, calc(var(--wr) * -0.76))', offset: 0.93 },
-      { transform: 'translate(-50%, calc(var(--wr) * -0.70))', offset: 1 },
-    ], { duration: 5000, fill: 'forwards' });
-    setTimeout(() => FX.play('chip'), 3700); setTimeout(() => FX.play('chip'), 4300);
+    renderRoulette();                                      // redessin à l'angle de départ
+    rot = from + 360 * 3 + Math.random() * 360;            // puis la roue s'arrêtera à un angle quelconque
+    const D = 10000, TD = 0.56 * D, TS = 0.78 * D;         // durée, chute dans les cases, arrêt de la bille dans sa case
+    const w = $('#wheel'), orbit = $('#ballOrbit'), ball = orbit.querySelector('.ball'), box = document.querySelector('.wheel-box');
+    ball.classList.remove('hidden');
+    const wheelAt = t => from + (rot - from) * (1 - Math.pow(1 - Math.min(1, t / D), 3));
+    // angle de la bille dans le repère de la roue : elle tourne en sens inverse et ralentit régulièrement jusqu'à sa case
+    const th0 = b0 - from;
+    let R = ((th0 - thN) % 360 + 360) % 360 + 360 * 9;
+    const relAt = t => thN + R * Math.pow(1 - Math.min(1, t / TS), 2.6);
+    // rayon : sur le rebord, descend en ralentissant, tombe, puis petits rebonds amortis sur les séparations
+    const radAt = t => {
+      if (t < 0.4 * D) return -0.97;
+      if (t < TD) return -0.97 + 0.08 * ((t - 0.4 * D) / (TD - 0.4 * D)) ** 2;
+      const u = (t - TD) / (TS - TD);
+      if (u >= 1) return -0.70;
+      const fall = Math.min(1, u * 6);                     // chute rapide du rebord vers les cases
+      const hops = 0.07 * Math.abs(Math.sin(u * Math.PI * 4)) * Math.exp(-u * 4.5);   // cliquetis qui s'éteint
+      return -0.89 + (0.19 * fall) - hops;
+    };
     FX.play('vote');
-    const tick = setInterval(() => FX.play('reel'), 260);
+    const timers = [];
+    for (let t = 0, gap = 70; t < TD; t += gap, gap *= 1.045) timers.push(setTimeout(() => FX.play('reel'), t));
+    timers.push(setTimeout(() => FX.play('chip'), TD));
+    timers.push(setTimeout(() => box && box.classList.add('suspense'), TD - 800));
+    const res = $('#ballRes');
+    const t0 = performance.now();
+    let lastPocket = -1, shown = { num: null, lab: '' };
+    const frame = () => {
+      if (!document.body.contains(w)) return;
+      const t = Math.min(D, performance.now() - t0);
+      const wa = wheelAt(t), th = relAt(t);
+      w.style.transform = `rotate(${wa}deg)`;
+      orbit.style.transform = `rotate(${wa + th}deg)`;
+      ball.style.transform = `translate(-50%, calc(var(--wr) * ${radAt(t)}))`;
+      if (t > TD) {
+        const p = Math.floor((((th % 360) + 360) % 360) / SEG) % 37;
+        if (p !== lastPocket) { if (lastPocket >= 0 && t < TS) FX.play('reel'); lastPocket = p; }
+        const num = ORDER[p], lab = t >= TS ? '…' : 'Rien ne va plus';
+        if (num !== shown.num || lab !== shown.lab) {
+          shown = { num, lab };
+          res.className = 'ball-res show live ' + color(num);
+          res.innerHTML = `<b>${num}</b><span>${lab}</span>`;
+        }
+      }
+      if (t < D) requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+    ballAbs = rot + thN;
     setTimeout(() => {
-      clearInterval(tick);
+      timers.forEach(clearTimeout);
+      box && box.classList.remove('suspense');
       let win = 0;
       for (const [k, v] of Object.entries(bets)) win += v * pays(k, n);
       const staked = total();
@@ -129,7 +157,7 @@ const Games = (() => {
       res.innerHTML = `<b>${n}</b><span>${n === 0 ? 'Zéro !' : (REDS.has(n) ? 'Rouge' : 'Noir') + ' · ' + (n % 2 ? 'Impair' : 'Pair')}</span>
         <em>${win ? `+${fmt(win)} pépites` : `−${fmt(staked)}`}</em>`;
       if (win >= staked * 10) { FX.play('jackpot'); FX.confetti(120); } else FX.play(win ? 'slotwin' : 'trombone');
-    }, 5100);
+    }, D + 150);
   }
 
   /* ======================= COURSES DE COCHONS ======================= */
@@ -260,7 +288,7 @@ const Games = (() => {
       case 'roulette': screen = 'roulette'; renderRoulette(); window.scrollTo(0, 0); break;
       case 'pigs': screen = 'pigs'; if (!race || race.done) newRace(); renderPigs(); window.scrollTo(0, 0); break;
       case 'back': if (!busy) { if (screen === 'roulette' && total()) rclear(); screen = null; Slots.open(); } break;
-      case 'chip': chip = +v; screen === 'roulette' ? renderRoulette() : renderPigs(); break;
+      case "chip": chip = +v; if (!busy) screen === "roulette" ? renderRoulette() : renderPigs(); break;
       case 'rbet': rbet(b.dataset.k); break;
       case 'rclear': rclear(); break;
       case 'rrebet': rrebet(); break;
