@@ -32,6 +32,25 @@ class HostRoom {
         if (p && this.phase === 'lobby') { p.avatar = Avatars.sanitize(m.avatar); this.sync(); }
         break;
       }
+      case 'power': {    // coup tordu : rayon X, échange, main neuve, boule de cristal
+        const g = this.game;
+        const fail = text => this.sendTo(pid, { t: 'event', ev: { type: 'powerFail', item: m.item, text } });
+        if (!Wallet.BONUS.some(b => b.id === m.item && b.power)) break;
+        if (this.phase !== 'playing' || !g || !g.power || g.phase === 'over') { fail('Pas de partie en cours.'); break; }
+        const me = g.seats.find(s => s.id === pid);
+        if (!me || me.out) { fail('Tu n\'es plus dans la partie.'); break; }
+        const key = g.type + (g.type === 'poker' ? g.hand : g.round);
+        this.powerUsed = this.powerUsed || {};
+        if (this.powerUsed[pid] === key) { fail(g.type === 'poker' ? 'Un seul coup tordu par main !' : 'Un seul coup tordu par manche !'); break; }
+        const res = g.power(me, m.item, m.to);
+        if (typeof res === 'string') { fail(res); break; }
+        this.powerUsed[pid] = key;
+        if (res.secret) this.sendTo(pid, { t: 'event', ev: { type: 'secret', key, ...res.secret } });
+        if (res.toast) this.event({ type: 'toast', text: res.toast });
+        if (res.sound) this.event({ type: 'sound', name: res.sound });
+        this.sync();
+        break;
+      }
       case 'gift': {     // un joueur offre une boisson à un autre (ou se l'offre)
         const it = Wallet.DRINKS[m.item];
         const from = this.players.find(x => x.id === pid), to = this.players.find(x => x.id === m.to);

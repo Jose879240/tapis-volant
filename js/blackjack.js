@@ -204,6 +204,19 @@ class BlackjackGame {
     if (this.phase === 'betting' && !s.ready && !s.out) this.later(() => this.placeBet(s.id, AI.bjBet(2, s.chips, this.s.minBet, 0)), 500);
     if (this.phase === 'playing' && this.seats[this.toAct] === s) { this.clear(this.turnTimer); this.prompt(); }
   }
+  power(me, item) {
+    const nm = n => n.replace(/ \(IA\)$/, '');
+    if (item === 'rayonx') {
+      if (!(this.hideHole && this.dealer.length === 2)) return 'La carte cachée de la banque n\'est pas sur la table.';
+      return { secret: { item, label: 'La carte cachée de la banque', cards: [this.dealer[1]] }, toast: `🔍 ${nm(me.name)} passe la banque aux rayons X !`, sound: 'turn' };
+    }
+    if (item === 'boule') {
+      if (this.phase !== 'betting' && this.phase !== 'playing') return 'Attends le début de la manche.';
+      if (!this.shoe.length) return 'Le sabot est vide.';
+      return { secret: { item, label: 'La prochaine carte du sabot', cards: [this.shoe[this.shoe.length - 1]] }, toast: `🔮 ${nm(me.name)} consulte sa boule de cristal…` };
+    }
+    return 'Ce bonus ne marche qu\'au poker.';
+  }
   makeDrunk(id, hands) { const s = this.seats.find(x => x.id === id); if (s) s.drunk = Math.max(s.drunk || 0, hands); }
   restoreHuman(oldId, newId, name) {
     const s = this.seats.find(x => x.id === oldId);

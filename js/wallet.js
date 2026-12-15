@@ -15,7 +15,11 @@ const Wallet = (() => {
     { id: 'mojito', ico: '🍹', name: 'Mojito XXL', price: 80, drink: { lvl: 2, sec: 60 }, desc: 'À offrir : flou + la table tangue pendant 60 s.' },
     { id: 'whisky', ico: '🥃', name: 'Whisky sec', price: 130, drink: { lvl: 3, sec: 80 }, desc: 'À offrir : vision double, oreilles dans le coton, 80 s.' },
     { id: 'tequila', ico: '🌵', name: 'Tequila paf', price: 200, drink: { lvl: 4, sec: 100 }, desc: 'À offrir : tout tourne, hoquet garanti, 100 s.' },
-    { id: 'eau', ico: '💧', name: 'Grand verre d\'eau', price: 30, desc: 'Pour toi : dessaoule instantanément.' },
+    { id: 'rayonx', ico: '🔍', name: 'Rayon X', price: 120, power: true, target: 'poker', desc: 'Poker : vois une carte d\'un adversaire. Blackjack : vois la carte cachée de la banque.' },
+    { id: 'boule', ico: '🔮', name: 'Boule de cristal', price: 150, power: true, desc: 'Poker : vois les prochaines cartes du tableau. Blackjack : la prochaine carte du sabot.' },
+    { id: 'mulligan', ico: '🎲', name: 'Main neuve', price: 180, power: true, only: 'poker', desc: 'Poker : jette tes 2 cartes et reçois-en 2 nouvelles.' },
+    { id: 'echange', ico: '🔄', name: 'Grand Échange', price: 300, power: true, only: 'poker', target: 'poker', desc: 'Poker : échange tes 2 cartes avec celles d\'un adversaire (il le saura !).' },
+    { id: 'eau',ico: '💧', name: 'Grand verre d\'eau', price: 30, desc: 'Pour toi : dessaoule instantanément.' },
   ];
   const DRINKS = Object.fromEntries(BONUS.filter(b => b.drink).map(b => [b.id, b]));
 

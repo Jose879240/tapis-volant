@@ -136,6 +136,11 @@ function onEvent(ev) {
     case 'vote': voteAnimation(ev); break;
     case "gameover": FX.play("win"); FX.confetti(); Shop.reward(ev); break;
     case "drink": Shop.onDrink(ev); break;
+    case "secret": Shop.onSecret(ev); break;
+  }
+  Croupier.onEvent(ev);
+  switch (ev.type) {
+    case "powerFail": Shop.onPowerFail(ev); break;
     case 'emote': showEmote(ev.id, ev.e); break;
     case 'announce': announce(ev); break;
   }
@@ -295,6 +300,7 @@ function renderGame() {
   renderActions(g);
   renderOver(g);
   Shop.afterRender(g);
+  Croupier.update(g);
   const tk = g.toAct === App.me.id ? g.type + g.hand + g.round + g.street + g.currentBet : '';
   if (tk && tk !== App.turnKey) FX.play('turn');
   App.turnKey = tk;
@@ -339,7 +345,7 @@ function bjCenter(g) {
   const lost = g.seats.filter(s => s.bet && s.delta < 0).length, won = g.seats.filter(s => s.bet && s.delta > 0).length;
   const mood = g.phase === 'results' ? (lost > won ? 'happy' : 'sad') : 'normal';
   return `<div class="dealer-zone">
-      <div class="dealer-av">${Avatars.html('robot', mood)}<b>La Banque</b></div>
+      <div class="dealer-av croupier" data-act="croupier" title="Marcel, le croupier">${Avatars.html(Croupier.LOOK, mood)}<b>Marcel</b></div>
       <div class="hole bj">${g.dealer.map((c, i) => cardHTML(c, `d${g.round}-${i}`)).join('')}
       ${g.dealer.length ? `<span class="total ${g.dealerTotal > 21 ? 'bust' : ''}">${g.dealerTotal}</span>` : ''}</div>
     </div>
@@ -517,6 +523,7 @@ document.addEventListener('click', e => {
     case 'double': play({ a: 'double' }); break;
     case "previewBk": FX.bankrupt({ name: App.me.name, avatar: Shop.myAvatar() }); break;
     case 'emote': App.send({ t: 'emote', e: b.dataset.e }); break;
+    case "croupier": Croupier.poke(); break;
   }
 });
 document.addEventListener('input', e => {

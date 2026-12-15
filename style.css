@@ -572,3 +572,95 @@ body.drunk-4 #game .table-wrap { filter: blur(3.2px); }
 .adm-quick { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 #admLog { background: #000a; border-radius: 10px; padding: 10px; text-align: left; font-size: .78rem; max-height: 180px; overflow: auto; white-space: pre-wrap; margin: 0; }
 .wallet-chip, .casino-head .wallet { cursor: pointer; user-select: none; }
+
+/* ===== v9 : coups tordus, roulette, courses de cochons ===== */
+.secret { margin: 0 auto 4px; max-width: 900px; width: calc(100% - 20px); background: #2a1440; border: 2px dashed #ff9de2; border-radius: 12px; padding: 5px 12px; font-size: .85rem; }
+.secret b { background: #fff; color: #222; border-radius: 4px; padding: 0 4px; margin: 0 1px; }
+.secret b.red { color: #c1121f; }
+.secret-cards { display: flex; justify-content: center; gap: 10px; margin: 10px 0; }
+.secret-box { text-align: center !important; }
+.chipbar { display: flex; gap: 6px; }
+.pchip.sel { outline: 3px solid #fff; transform: scale(1.12); }
+.rctl { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; margin: 12px 0; }
+.rctl .disp { min-width: 90px; }
+/* roue */
+.roulette { max-width: 760px; margin: 0 auto; }
+.wheel-box { --wr: min(130px, 30vw); position: relative; width: calc(var(--wr) * 2); height: calc(var(--wr) * 2); margin: 6px auto 10px; }
+.wheel { width: 100%; height: 100%; border-radius: 50%; position: relative; border: 8px solid #7a4a1c; box-shadow: 0 0 0 4px #d4af37, 0 12px 30px #000a; }
+.wheel span { position: absolute; left: 50%; top: 50%; width: 22px; margin-left: -11px; margin-top: -8px; text-align: center; font: 800 .62rem 'Nunito'; color: #fff; }
+.hub { position: absolute; inset: 30%; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #f6d77a, #8a5a12); box-shadow: inset 0 0 10px #0008; }
+.pointer { position: absolute; top: -14px; left: 50%; transform: translateX(-50%); z-index: 2; color: #fff; font-size: 1.4rem; text-shadow: 0 2px 4px #000; }
+.ball-res { position: absolute; inset: 32%; border-radius: 50%; display: none; flex-direction: column; align-items: center; justify-content: center; z-index: 3; color: #fff; text-align: center; animation: pop .4s; border: 3px solid #fff; }
+.ball-res.show { display: flex; }
+.ball-res.red { background: #c1121f; } .ball-res.black { background: #161616; } .ball-res.green { background: #0f8a3c; }
+.ball-res b { font: 2rem 'Luckiest Guy', cursive; line-height: 1; }
+.ball-res span { font-size: .6rem; } .ball-res em { font-style: normal; font-weight: 800; font-size: .7rem; color: var(--gold); }
+.hist { display: flex; gap: 3px; justify-content: center; flex-wrap: wrap; min-height: 22px; margin-bottom: 8px; }
+.hist span { width: 24px; height: 22px; border-radius: 5px; font: 800 .72rem/22px 'Nunito'; text-align: center; }
+.hist .red { background: #c1121f; } .hist .black { background: #161616; } .hist .green { background: #0f8a3c; }
+/* tapis */
+.rtable { display: grid; grid-template-columns: 44px 1fr; grid-template-rows: auto auto auto; gap: 3px; background: #0d6b35; border: 4px solid #7a4a1c; border-radius: 14px; padding: 6px; }
+.rtable .zero { grid-row: 1; height: 100%; }
+.rnums { display: grid; grid-template-columns: repeat(12, 1fr) 1.2fr; gap: 3px; }
+.rdoz, .rout { grid-column: 2; display: grid; gap: 3px; }
+.rdoz { grid-template-columns: repeat(3, 1fr); } .rout { grid-template-columns: repeat(6, 1fr); }
+.rc { position: relative; min-height: 36px; border: 1px solid #ffffff55; border-radius: 5px; color: #fff; font: 800 .8rem 'Nunito'; cursor: pointer; background: transparent; padding: 2px; }
+.rc.red { background: #c1121f; } .rc.black { background: #161616; } .rc.green { background: #0f8a3c; }
+.rc.out { background: #ffffff10; } .rc.out.red { background: #c1121f; color: #c1121f; } .rc.out.black { background: #161616; color: #161616; }
+.rc:hover { outline: 2px solid var(--gold); }
+.rchip { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); min-width: 24px; height: 24px; border-radius: 50%; background: var(--gold); color: #3a1260; border: 2px dashed #fff; font: 900 .62rem/20px 'Nunito'; font-style: normal; padding: 0 2px; box-shadow: 0 2px 4px #0008; z-index: 1; }
+@media (max-width: 560px) { .rnums { grid-template-columns: repeat(12, 1fr) 1.3fr; } .rc { min-height: 30px; font-size: .62rem; } .rtable { grid-template-columns: 30px 1fr; } }
+.m-roulette.mcard { background: radial-gradient(circle at 50% 30%, #13723f, #08391f); border-color: #d4af37; }
+.m-pigs.mcard { background: linear-gradient(160deg, #ff9ec7, #b8487a); border-color: #6b3e1f; }
+/* cochons */
+.pigrace { max-width: 760px; margin: 0 auto; }
+.hippo { position: relative; background: linear-gradient(#7cc66b, #4f9a42); border: 4px solid #6b3e1f; border-radius: 16px; padding: 8px 10px 6px; overflow: hidden; }
+.hippo-title { text-align: center; font: 1.1rem 'Luckiest Guy', cursive; color: #fff; text-shadow: 0 2px 0 #2d5a24; margin-bottom: 4px; }
+.lane { display: flex; align-items: center; gap: 6px; height: 34px; border-bottom: 2px dashed #ffffff55; }
+.track { position: relative; flex: 1; height: 100%; margin-right: 28px; background: repeating-linear-gradient(90deg, #a07444 0 18px, #9a6c3c 18px 36px); border-radius: 6px; }
+.finish { position: absolute; right: 30px; top: 30px; bottom: 30px; width: 10px; background: repeating-linear-gradient(#000 0 8px, #fff 8px 16px); opacity: .85; }
+.dossard { display: inline-flex; width: 22px; height: 22px; border-radius: 50%; color: #fff; font: 900 .75rem 'Nunito'; align-items: center; justify-content: center; border: 2px solid #fff; flex: none; }
+.pig { position: absolute; top: 50%; transform: translate(-50%, -50%); transition: left .07s linear; font-size: 1.7rem; line-height: 1; }
+.pigemo { display: inline-block; transform: scaleX(-1); animation: trot .25s ease-in-out infinite alternate; }
+@keyframes trot { to { transform: scaleX(-1) translateY(-3px) rotate(6deg); } }
+.pig.turbo .pigemo { filter: drop-shadow(-10px 0 0 #ffcc3388); }
+.pig.turbo .pev::after { content: '💨'; font-size: 1rem; font-style: normal; position: absolute; left: -18px; top: 6px; }
+.pig.mange .pigemo { animation: none; }
+.pig.mange .pev::after { content: '🍎'; font-size: 1rem; font-style: normal; position: absolute; right: -14px; top: -8px; }
+.pig .medal { position: absolute; top: -4px; left: -26px; font-size: 1.1rem; }
+.commentary { text-align: center; color: #fff; font-weight: 800; background: #0006; border-radius: 10px; padding: 6px; margin-top: 8px; min-height: 1.6em; }
+.pigcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 12px; }
+.pigcard { background: var(--panel); border: 2px solid #ffffff22; border-radius: 14px; color: #fff; padding: 8px; display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; font-family: 'Nunito'; }
+.pigcard.sel { border-color: var(--gold); background: #ffcc3322; }
+.pigcard small { font-size: .7rem; opacity: .8; }
+.pigcard .odds { font-size: .72rem; } .pigcard .odds b { color: var(--gold); }
+.seg { display: flex; border-radius: 12px; overflow: hidden; border: 2px solid #ffffff33; }
+.seg button { background: transparent; color: #fff; border: 0; padding: 8px 12px; font: 800 .85rem 'Nunito'; cursor: pointer; }
+.seg button.sel { background: var(--gold); color: #3a1260; }
+.mybets { list-style: none; padding: 0; margin: 10px auto; max-width: 520px; display: flex; flex-direction: column; gap: 4px; font-size: .85rem; }
+.mybets li { background: #0005; border-radius: 10px; padding: 5px 10px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.mybets .ok { color: #3bd16f; } .mybets .ko { color: #ff6b6b; }
+.pchip.c1 { background: #e07b00; }
+
+/* ===== v10 : Marcel, le croupier ===== */
+.croupier { position: absolute; left: 50%; top: 24%; transform: translate(-50%, -50%); width: clamp(54px, 9vmin, 86px); text-align: center; cursor: pointer; z-index: 2; font-size: .65rem; }
+.croupier .av { width: 100%; filter: drop-shadow(0 4px 6px #0008); }
+.croupier b { display: block; background: #000a; border-radius: 99px; padding: 0 6px; margin-top: -4px; }
+.croupier:hover .av { transform: rotate(-6deg) scale(1.05); }
+.croupier.talk .av, .dealer-av.croupier.talk .av { animation: talk .35s ease-in-out 4; }
+@keyframes talk { 50% { transform: translateY(-4px) rotate(4deg); } }
+.dealer-av.croupier { cursor: pointer; }
+.cbubble { position: absolute; left: 50%; top: 9%; transform: translate(-50%, -6px) scale(.8); max-width: min(78%, 420px); background: #fff; color: #222; font: 800 .82rem 'Nunito'; padding: 8px 14px; border-radius: 16px; box-shadow: 0 6px 20px #0009; opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s; z-index: 6; text-align: center; }
+.cbubble::after { content: ''; position: absolute; left: 50%; bottom: -8px; margin-left: -8px; border: 8px solid transparent; border-bottom: 0; border-top-color: #fff; }
+.cbubble.show { opacity: 1; transform: translate(-50%, 0) scale(1); }
+.cbubble.blackjack { top: 1%; left: 38%; }
+.table.poker .center { top: 55%; }
+/* placement fin : Marcel juste au-dessus du tableau, bulle sur le côté (le haut est pris par un siège et par les annonces) */
+.croupier { top: 38%; width: clamp(46px, 7.5vmin, 74px); }
+.cbubble { top: 36%; left: calc(50% + clamp(30px, 5vmin, 46px)); transform: translate(0, -50%) scale(.8); max-width: min(42%, 300px); text-align: left; font-size: .76rem; }
+.cbubble.show { transform: translate(0, -50%) scale(1); }
+.cbubble::after { left: -7px; top: 50%; bottom: auto; margin: -8px 0 0; border: 8px solid transparent; border-left: 0; border-right-color: #fff; }
+.cbubble.blackjack { top: 21%; left: auto; right: 3%; max-width: 30%; }
+.cbubble.blackjack::after { left: auto; right: 40%; top: auto; bottom: -8px; margin: 0; border: 8px solid transparent; border-bottom: 0; border-top-color: #fff; }
+.croupier { top: 29%; width: clamp(40px, 6.5vmin, 66px); }
+.cbubble { top: 28%; left: calc(50% + clamp(26px, 4vmin, 40px)); }

@@ -127,7 +127,12 @@ const FX = (() => {
   };
   if (hasSpeech) speechSynthesis.onvoiceschanged = () => { frVoice = pickVoice(); };
   // priorité : 1 = couché (sauté si le commentateur parle déjà), 2 = grosse relance, 3 = tapis (coupe la parole)
-  function say(text, prio = 1, pitch = 1) {
+  let altVoice = null;
+  const pickAlt = () => {
+    const vs = speechSynthesis.getVoices().filter(v => /^fr/i.test(v.lang)), main = frVoice || pickVoice();
+    return vs.find(v => v !== main && /thomas|daniel|nicolas|jacques|male/i.test(v.name)) || vs.find(v => v !== main) || main;
+  };
+  function say(text, prio = 1, pitch = 1, alt = false) {
     if (!voiceOn || !hasSpeech) return;
     if (speechSynthesis.speaking || speechSynthesis.pending) {
       if (prio > curPrio) speechSynthesis.cancel();
@@ -135,6 +140,7 @@ const FX = (() => {
     }
     const u = new SpeechSynthesisUtterance(text);
     u.lang = 'fr-FR'; frVoice = frVoice || pickVoice(); if (frVoice) u.voice = frVoice;
+    if (alt) { altVoice = altVoice || pickAlt(); if (altVoice) u.voice = altVoice; }
     u.rate = drunkLvl ? 0.95 - drunkLvl * 0.07 : 1.08; u.pitch = drunkLvl ? pitch * (0.85 - drunkLvl * 0.05) : pitch;
     if (drunkLvl >= 2) u.text = text.replace(/ /, " hic ! ");
     u.onend = u.onerror = () => { curPrio = 0; };

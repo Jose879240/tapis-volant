@@ -118,7 +118,15 @@ const Shop = (() => {
   function openBag(pickDrink) {
     const g = App.game; if (!g) return;
     const box = $('#bag');
-    if (pickDrink) {
+    const pw = pickDrink && Wallet.BONUS.find(b => b.id === pickDrink && b.power);
+    if (pw) {
+      const opp = g.seats.filter(s => s.id !== App.me.id && !s.out && !s.folded);
+      box.innerHTML = `<div class="over-box bag">
+        <h2>${pw.ico} ${pw.name}</h2><p>Sur qui ?</p>
+        <div class="targets">${opp.map(s => `
+          <button data-bag="power" data-item="${pw.id}" data-to="${s.id}">${Avatars.html(s.avatar, 'normal')}<span>${esc(s.name)}</span></button>`).join('') || '<p class="small">Personne à viser.</p>'}</div>
+        <button class="btn ghost" data-bag="back">← Retour</button></div>`;
+    } else if (pickDrink) {
       const d = Wallet.DRINKS[pickDrink];
       box.innerHTML = `<div class="over-box bag">
         <h2>${d.ico} ${d.name}</h2><p>À qui l'offres-tu ? (au bar, on ne refuse jamais)</p>
@@ -131,7 +139,8 @@ const Shop = (() => {
         const n = Wallet.inv(b.id);
         let btn = `<button class="btn sm" disabled>Aucun</button>`;
         if (b.id === 'associe' && a && a.left > 0) btn = `<span class="tag gold">Actif · ${a.left} ${g.type === 'poker' ? 'mains' : 'manches'}</span>`;
-        else if (n > 0) btn = `<button class="btn gold sm" data-bag="use" data-item="${b.id}">${b.drink ? 'Offrir…' : b.id === 'eau' ? 'Boire' : 'Engager'}</button>`;
+        else if (n > 0 && b.only && b.only !== g.type) btn = `<span class="tag">Poker seulement</span>`;
+        else if (n > 0) btn = `<button class="btn gold sm" data-bag="use" data-item="${b.id}">${b.drink ? 'Offrir…' : b.id === 'eau' ? 'Boire' : b.power ? 'Utiliser' : 'Engager'}</button>`;
         return `<div class="bag-row"><span class="ico">${b.ico}</span><div><b>${b.name}</b> × ${n}<small>${b.desc}</small></div>${btn}</div>`;
       }).join('');
       box.innerHTML = `<div class="over-box bag"><h2>🎒 Mes bonus</h2>${rows}
@@ -145,6 +154,8 @@ const Shop = (() => {
   function useItem(id) {
     const g = App.game;
     if (Wallet.DRINKS[id]) return openBag(id);
+    const pw = Wallet.BONUS.find(b => b.id === id && b.power);
+    if (pw) return pw.target === g.type ? openBag(id) : power(id);
     if (id === 'eau') {
       if (!App.drunk) { FX.toast('💧 Tu es déjà sobre comme un chameau.'); return; }
       Wallet.useItem('eau'); sober(); FX.play('gulp'); FX.toast('💧 Glou glou… les idées reviennent !'); closeBag(); return;
@@ -154,6 +165,37 @@ const Shop = (() => {
       App.assoc = { left: 10, hand: g.type === 'poker' ? g.hand : g.round, type: g.type };
       saveAssoc(); FX.toast('🕵️ L\'Associé s\'installe derrière toi. « Je compte, tu gagnes. »'); closeBag(); afterRender(g);
     }
+  }
+  /* ---------- Coups tordus ---------- */
+  function power(item, to) {
+    if (!Wallet.useItem(item)) return;
+    App.send({ t: 'power', item, to }); closeBag();
+  }
+  function onPowerFail(ev) {
+    Wallet.addItem(ev.item);   // refusé par l'arbitre : bonus rendu
+    FX.toast('🚫 ' + ev.text + ' (bonus rendu)');
+  }
+  // cartes vues en secret : gardées à l'écran jusqu'à la main suivante
+  App.secrets = [];
+  function onSecret(ev) {
+    App.secrets = App.secrets.filter(s => s.key === ev.key).concat(ev);
+    FX.play('turn');
+    const b = Wallet.BONUS.find(x => x.id === ev.item);
+    const box = $('#bag');
+    box.innerHTML = `<div class="over-box bag secret-box"><h2>${b.ico} ${esc(ev.label)}</h2>
+      <div class="secret-cards">${ev.cards.map(c => cardHTML(c, 'sec' + Math.random(), '')).join('')}</div>
+      <p class="small">Chut… toi seul le vois.</p><button class="btn gold" data-bag="close">Compris 🤫</button></div>`;
+    box.classList.remove('hidden');
+    if (App.game) renderSecrets(App.game);
+  }
+  function renderSecrets(g) {
+    const key = g.type + (g.type === 'poker' ? g.hand : g.round);
+    App.secrets = App.secrets.filter(s => s.key === key);
+    const el = $('#secret');
+    if (!App.secrets.length || g.phase === 'over') { el.classList.add('hidden'); return; }
+    const card = c => `<b class="${Cards.isRed(c) ? 'red' : ''}">${Cards.RANKS[Cards.rank(c)]}${Cards.SUITS[Cards.suit(c)]}</b>`;
+    el.innerHTML = '🤫 ' + App.secrets.map(s => `<span>${Wallet.BONUS.find(x => x.id === s.item).ico} ${esc(s.label)} : ${s.cards.map(card).join(' ')}</span>`).join(' · ');
+    el.classList.remove('hidden');
   }
   function give(item, to) {
     if (Date.now() - lastGive < 6000) { FX.toast('🍸 Le barman est débordé, patiente quelques secondes.'); return; }
@@ -209,6 +251,7 @@ const Shop = (() => {
   const pct = x => Math.round(x * 100);
 
   function afterRender(g) {
+    renderSecrets(g);
     if (g.type === 'blackjack') countCards(g);
     const el = $('#hint');
     const a = App.assoc;
@@ -324,6 +367,7 @@ const Shop = (() => {
         case 'back': openBag(); break;
         case 'use': useItem(g.dataset.item); break;
         case 'give': give(g.dataset.item, g.dataset.to); break;
+        case 'power': power(g.dataset.item, g.dataset.to); break;
       }
       return;
     }
@@ -332,5 +376,5 @@ const Shop = (() => {
   $('#btnBag').onclick = () => openBag();
   refreshCoins();
 
-  return { myAvatar, openSide, closeSide, onDrink, afterRender, seatTag, reward, rewardHTML, cleanLook };
+  return { onSecret, onPowerFail, myAvatar, openSide, closeSide, onDrink, afterRender, seatTag, reward, rewardHTML, cleanLook };
 })();

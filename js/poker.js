@@ -308,6 +308,37 @@ class PokerGame {
     else this.changed();
   }
 
+  /* Coups tordus achetés en boutique (validés ici, chez l'arbitre) */
+  power(me, item, toId) {
+    if (this.phase !== 'betting') return 'Attends que les cartes soient sur la table.';
+    if (me.folded) return 'Tu t\'es couché, trop tard !';
+    const t = this.seats.find(s => s.id === toId);
+    const target = t && t !== me && !t.out && !t.folded && t.hole.length === 2;
+    const nm = n => n.replace(/ \(IA\)$/, '');
+    switch (item) {
+      case 'rayonx': {
+        if (!target) return 'Choisis un adversaire encore dans la main.';
+        const c = t.hole[Math.floor(Math.random() * 2)];
+        return { secret: { item, label: `Une carte de ${nm(t.name)}`, cards: [c] }, toast: `🔍 ${nm(me.name)} passe ${nm(t.name)} aux rayons X !`, sound: 'turn' };
+      }
+      case 'echange': {
+        if (!target) return 'Choisis un adversaire encore dans la main.';
+        [me.hole, t.hole] = [t.hole, me.hole];
+        return { toast: `🔄 ${nm(me.name)} échange ses cartes avec ${nm(t.name)} !`, sound: 'deal' };
+      }
+      case 'mulligan':
+        me.hole = [this.deck.pop(), this.deck.pop()];
+        return { toast: `🎲 ${nm(me.name)} jette sa main et en reçoit une neuve !`, sound: 'deal' };
+      case 'boule': {
+        const n = { preflop: 3, flop: 1, turn: 1 }[this.street];
+        if (!n) return 'Toutes les cartes sont déjà sorties.';
+        const cards = this.deck.slice(-n).reverse();   // l'ordre exact des prochaines cartes du talon
+        return { secret: { item, label: n === 3 ? 'Le flop à venir' : this.street === 'flop' ? 'La turn à venir' : 'La river à venir', cards }, toast: `🔮 ${nm(me.name)} consulte sa boule de cristal…` };
+      }
+    }
+    return 'Ce bonus ne marche pas au poker.';
+  }
+
   view(pid) {
     const me = this.seats.find(s => s.id === pid);
     let myHand = '';

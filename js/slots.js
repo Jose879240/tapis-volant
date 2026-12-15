@@ -94,7 +94,15 @@ const Slots = (() => {
           <div class="mc-syms">${m.syms.slice(-4).map(s => s.s === 'BAR' ? '<span class="bar">BAR</span>' : s.s).join(' ')}</div>
           <div class="mc-tag">${m.tag}</div>
           <div class="mc-play">Jouer ▶</div>
-        </button>`).join('')}</div>`;
+        </button>`).join('')}
+        <button class="mcard m-roulette" data-game="roulette">
+          <div class="mc-city">Table de jeu</div><div class="mc-name">Roulette</div>
+          <div class="mc-syms">🎡 🔴 ⚫ 🟢</div><div class="mc-tag">Européenne, un seul zéro · plein payé 35 contre 1</div><div class="mc-play">Jouer ▶</div>
+        </button>
+        <button class="mcard m-pigs" data-game="pigs">
+          <div class="mc-city">Hippodrome</div><div class="mc-name">Courses de cochons</div>
+          <div class="mc-syms">🐖 🏁 🍎 🥇</div><div class="mc-tag">6 cochons · paris gagnant ou placé · cotes en direct</div><div class="mc-play">Parier ▶</div>
+        </button></div>`;
   }
   function renderMachine() {
     const m = cur;
